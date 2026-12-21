@@ -26,10 +26,10 @@
     <header class="max-w-md w-full mx-auto text-center my-2">
         <div class="inline-flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 px-4 py-2 rounded-full mb-2">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Gate Presensi Online</span>
+            <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Gate Presensi Express</span>
         </div>
         <h1 class="text-xl sm:text-2xl font-bold text-white">Christmas Eve 2026</h1>
-        <h3 class="text-xl sm:text-2xl font-bold text-white">GBI ITC Cipulir & GBI Hasyim Ashari</h3>
+        <h3 class="text-sm sm:text-base font-semibold text-slate-300">GBI ITC Cipulir &amp; GBI Hasyim Ashari</h3>
         <p class="text-xs text-slate-400 mt-1">Arahkan QR Code / Barcode Kartu Jemaat ke Kamera</p>
     </header>
 
@@ -40,13 +40,13 @@
         <div class="relative bg-slate-800 border border-slate-700/80 rounded-2xl p-3 shadow-2xl overflow-hidden">
             <div id="reader" class="w-full rounded-xl overflow-hidden min-h-[300px]"></div>
 
-            <!-- Overlay Loading -->
-            <div id="scanCooldownOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 z-20 transition-all">
+            <!-- Overlay Loading (Hanya muncul saat master data belum siap) -->
+            <div id="scanCooldownOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 z-20 transition-all">
                 <div class="bg-indigo-600 p-4 rounded-full mb-3 animate-bounce shadow-lg shadow-indigo-500/50">
                     <i class="fa-solid fa-qrcode text-2xl text-white"></i>
                 </div>
                 <p id="cooldownText" class="font-bold text-base text-white">Memproses QR Code...</p>
-                <span class="text-xs text-slate-400 mt-1">Memeriksa ke Master Data & Presensi Onlie</span>
+                <span class="text-xs text-slate-400 mt-1">Menunggu Master Data selesai dimuat</span>
             </div>
         </div>
 
@@ -64,6 +64,21 @@
             </select>
         </div>
 
+        <!-- Pilih Petugas Gate (Gate 1 - Gate 6) -->
+        <div class="flex items-center justify-between gap-3 bg-slate-800/60 border border-slate-700/60 px-3.5 py-2.5 rounded-xl">
+            <label for="petugasSelect" class="text-xs font-semibold text-slate-300 flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-user-shield text-indigo-400"></i> Petugas:
+            </label>
+            <select id="petugasSelect" onchange="saveSelectedPetugas()" class="flex-1 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg text-xs font-semibold p-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="Gate 1">Gate 1</option>
+                <option value="Gate 2">Gate 2</option>
+                <option value="Gate 3">Gate 3</option>
+                <option value="Gate 4">Gate 4</option>
+                <option value="Gate 5">Gate 5</option>
+                <option value="Gate 6">Gate 6</option>
+            </select>
+        </div>
+
         <!-- Pop-up Modal Notifikasi Hasil Scan -->
         <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
             <div id="modalBoxContainer" class="bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl transform transition-all scale-100">
@@ -73,8 +88,7 @@
                 </div>
                 
                 <span id="modalBranchBadge" class="inline-block bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">
-                    Christmas Eve 2026
-                    GBI ITC Cipulir & GBI Hasyim Ashari
+                    GBI Hasyim Ashari
                 </span>
                 
                 <h3 id="modalTitle" class="text-xl sm:text-2xl font-extrabold text-white mb-2 leading-tight">
@@ -84,11 +98,11 @@
                 <p id="modalSubMessage" class="text-sm font-medium text-slate-300 mt-2">
                     Selamat beribadah! 🙏✨
                 </p>
-                <p id="modalJemaatID" class="text-[11px] font-mono text-slate-500 mt-1">ID: ---</p>
+                <p id="modalJemaatID" class="text-[11px] font-mono text-slate-500 mt-1 break-all">ID: ---</p>
 
-                <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-center">
+                <div class="mt-5 pt-3 border-t border-slate-800 flex items-center justify-center">
                     <span class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                        <i class="fa-solid fa-spinner animate-spin text-emerald-400"></i> Siap untuk scan berikutnya...
+                        <i class="fa-solid fa-bolt text-emerald-400"></i> Tersimpan instan • Mengirim ke cloud...
                     </span>
                 </div>
             </div>
@@ -96,68 +110,167 @@
 
     </main>
 
-    <!-- Footer Status Sync -->
-    <footer class="max-w-md w-full mx-auto text-center mt-4">
-        <div class="flex items-center justify-between text-[11px] text-slate-500 px-2">
+    <!-- Footer Status Sync & Antrean Background -->
+    <footer class="max-w-md w-full mx-auto text-center mt-4 space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] text-slate-400 px-2">
             <span id="syncStatusText"><i class="fa-solid fa-arrows-rotate animate-spin mr-1"></i> Sync Master Data...</span>
-            <button onclick="loadMasterData()" class="hover:text-slate-300 transition underline">Reload Master</button>
+            <button onclick="loadMasterData()" class="hover:text-white transition underline">Reload Master</button>
+        </div>
+        <div class="flex items-center justify-between text-[11px] px-2">
+            <span id="queueStatusText" class="text-emerald-400/90"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Semua presensi tersinkron</span>
+            <span id="todayCountText" class="text-slate-400 font-semibold">Hadir: 0</span>
         </div>
     </footer>
 
-    <!-- JavaScript Logic -->
+    <!-- JavaScript Logic (Optimized: Local Map Cache + Optimistic UI + Background Queue) -->
     <script>
         // URL Apps Script Terbaru
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7Dgu9C_40WdrNEDRe03t7zJv3ldpnCAjDbVYSi5BqtBLohAChv0s2s7qFYmDzQSUP/exec";
 
+        // Key penyimpanan lokal agar tahan refresh / sinyal drop
+        const LS_MASTER_KEY = "gbi_master_jemaat_v2";
+        const LS_SCANNED_KEY = "gbi_scanned_today_" + new Date().toISOString().split('T')[0];
+        const LS_PETUGAS_KEY = "gbi_selected_petugas";
+
         let html5QrCode = null;
         let isScanning = false;
         let isCooldown = false;
-        let masterJemaatDB = [];
+        let selectedPetugas = "Gate 1";
+
+        // Index cepat O(1) pakai Map supaya pencarian < 1 milidetik
+        let masterMap = new Map();
+        let scannedTodaySet = new Set();
+
+        // Antrean kirim presensi di background
+        let syncQueue = [];
+        let isFlushingQueue = false;
+
+        // AudioContext dibuat sekali saja agar beep tidak delay
+        let sharedAudioCtx = null;
 
         window.onload = function() {
+            loadSelectedPetugas();
+            loadLocalCacheFirst();
             loadMasterData();
             initCameraList();
         };
 
+        function loadSelectedPetugas() {
+            try {
+                const saved = localStorage.getItem(LS_PETUGAS_KEY);
+                if (saved) selectedPetugas = saved;
+            } catch (e) {}
+            const sel = document.getElementById('petugasSelect');
+            if (sel) sel.value = selectedPetugas;
+        }
+
+        function saveSelectedPetugas() {
+            const sel = document.getElementById('petugasSelect');
+            if (!sel) return;
+            selectedPetugas = sel.value;
+            try {
+                localStorage.setItem(LS_PETUGAS_KEY, selectedPetugas);
+            } catch (e) {}
+        }
+
+        // Muat cache lokal segera supaya langsung bisa scan dalam 0 detik saat halaman dibuka
+        function loadLocalCacheFirst() {
+            try {
+                const cachedMaster = localStorage.getItem(LS_MASTER_KEY);
+                if (cachedMaster) {
+                    const parsed = JSON.parse(cachedMaster);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        indexMasterData(parsed);
+                        document.getElementById('syncStatusText').innerHTML =
+                            `<i class="fa-solid fa-bolt text-amber-400 mr-1"></i> ${parsed.length} Data (Cache) • Memperbarui...`;
+                    }
+                }
+                const cachedScanned = localStorage.getItem(LS_SCANNED_KEY);
+                if (cachedScanned) {
+                    scannedTodaySet = new Set(JSON.parse(cachedScanned));
+                    updateTodayCount();
+                }
+            } catch (e) {}
+        }
+
+        // Indexing pintar: otomatis mengenali nama kolom dari Google Sheets (noAnggota/no_anggota/id, namaJemaat/nama, gbiCabang/gbi)
+        function indexMasterData(dataArray) {
+            masterMap.clear();
+            dataArray.forEach(row => {
+                const rawId = row.noAnggota ?? row.no_anggota ?? row.noKartu ?? row.id ?? row[0] ?? "";
+                const nama = row.namaJemaat ?? row.nama ?? row[1] ?? "Jemaat";
+                const gbi = row.gbiCabang ?? row.gbi ?? row[2] ?? "GBI";
+                const cleanId = String(rawId).trim().toUpperCase();
+                if (cleanId) {
+                    masterMap.set(cleanId, { id: cleanId, nama: String(nama).trim(), gbi: String(gbi).trim() });
+                }
+            });
+        }
+
+        function saveScannedToday() {
+            try {
+                localStorage.setItem(LS_SCANNED_KEY, JSON.stringify([...scannedTodaySet]));
+            } catch (e) {}
+            updateTodayCount();
+        }
+
+        function updateTodayCount() {
+            document.getElementById('todayCountText').textContent = `Hadir: ${scannedTodaySet.size}`;
+        }
+
+        function updateQueueUI() {
+            const el = document.getElementById('queueStatusText');
+            if (syncQueue.length === 0) {
+                el.className = "text-emerald-400/90";
+                el.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Semua presensi tersinkron`;
+            } else {
+                el.className = "text-amber-400";
+                el.innerHTML = `<i class="fa-solid fa-cloud-arrow-up animate-bounce mr-1"></i> Mengirim ${syncQueue.length} data ke Sheets...`;
+            }
+        }
+
         function playSound(type = "success") {
             try {
-                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (!sharedAudioCtx) {
+                    sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
+
                 if (type === "success") {
-                    const osc1 = audioCtx.createOscillator();
-                    const gain1 = audioCtx.createGain();
+                    const osc1 = sharedAudioCtx.createOscillator();
+                    const gain1 = sharedAudioCtx.createGain();
                     osc1.type = 'sine';
-                    osc1.frequency.setValueAtTime(587.33, audioCtx.currentTime);
-                    gain1.gain.setValueAtTime(0.2, audioCtx.currentTime);
-                    gain1.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc1.frequency.setValueAtTime(587.33, sharedAudioCtx.currentTime);
+                    gain1.gain.setValueAtTime(0.22, sharedAudioCtx.currentTime);
+                    gain1.gain.exponentialRampToValueAtTime(0.01, sharedAudioCtx.currentTime + 0.09);
                     osc1.connect(gain1);
-                    gain1.connect(audioCtx.destination);
+                    gain1.connect(sharedAudioCtx.destination);
                     osc1.start();
-                    osc1.stop(audioCtx.currentTime + 0.1);
+                    osc1.stop(sharedAudioCtx.currentTime + 0.09);
 
                     setTimeout(() => {
-                        const osc2 = audioCtx.createOscillator();
-                        const gain2 = audioCtx.createGain();
+                        const osc2 = sharedAudioCtx.createOscillator();
+                        const gain2 = sharedAudioCtx.createGain();
                         osc2.type = 'sine';
-                        osc2.frequency.setValueAtTime(880, audioCtx.currentTime);
-                        gain2.gain.setValueAtTime(0.2, audioCtx.currentTime);
-                        gain2.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                        osc2.frequency.setValueAtTime(880, sharedAudioCtx.currentTime);
+                        gain2.gain.setValueAtTime(0.22, sharedAudioCtx.currentTime);
+                        gain2.gain.exponentialRampToValueAtTime(0.01, sharedAudioCtx.currentTime + 0.18);
                         osc2.connect(gain2);
-                        gain2.connect(audioCtx.destination);
+                        gain2.connect(sharedAudioCtx.destination);
                         osc2.start();
-                        osc2.stop(audioCtx.currentTime + 0.2);
-                    }, 80);
+                        osc2.stop(sharedAudioCtx.currentTime + 0.18);
+                    }, 70);
                 } else {
-                    // Sound Error / Warning
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
+                    const osc = sharedAudioCtx.createOscillator();
+                    const gain = sharedAudioCtx.createGain();
                     osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.frequency.setValueAtTime(220, sharedAudioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.25, sharedAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, sharedAudioCtx.currentTime + 0.25);
                     osc.connect(gain);
-                    gain.connect(audioCtx.destination);
+                    gain.connect(sharedAudioCtx.destination);
                     osc.start();
-                    osc.stop(audioCtx.currentTime + 0.3);
+                    osc.stop(sharedAudioCtx.currentTime + 0.25);
                 }
             } catch (e) {}
         }
@@ -169,16 +282,21 @@
             fetch(SCRIPT_URL)
                 .then(res => res.json())
                 .then(data => {
-                    if (data && data.length > 0) {
-                        masterJemaatDB = data;
-                        statusEl.innerHTML = `<i class="fa-solid fa-cloud-check text-emerald-400 mr-1"></i> ${data.length} Master Jemaat Terhubung`;
+                    if (Array.isArray(data) && data.length > 0) {
+                        indexMasterData(data);
+                        try { localStorage.setItem(LS_MASTER_KEY, JSON.stringify(data)); } catch (e) {}
+                        statusEl.innerHTML = `<i class="fa-solid fa-cloud-check text-emerald-400 mr-1"></i> ${data.length} Master Jemaat Siap (Instan)`;
                     } else {
                         statusEl.innerHTML = `<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Master Data Kosong`;
                     }
                 })
                 .catch(err => {
                     console.error("Gagal sync master data:", err);
-                    statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i> Sync Offline`;
+                    if (masterMap.size > 0) {
+                        statusEl.innerHTML = `<i class="fa-solid fa-wifi text-amber-400 mr-1"></i> Mode Offline (${masterMap.size} data cache)`;
+                    } else {
+                        statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i> Sync Offline`;
+                    }
                 });
         }
 
@@ -204,7 +322,7 @@
         function startScanner() {
             if (isScanning) return;
             const selectedCameraId = document.getElementById('cameraSelect').value;
-            const config = { fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
+            const config = { fps: 15, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
             html5QrCode = new Html5Qrcode("reader");
             const cameraConfig = selectedCameraId ? { deviceId: { exact: selectedCameraId } } : { facingMode: "environment" };
 
@@ -226,52 +344,107 @@
             }
         }
 
-        // FUNGSI PROSES SCAN DENGAN RESPONS DARI APPS SCRIPT
+        // ANTREAN BACKGROUND: Kirim presensi ke Google Sheets tanpa menahan UI kamera
+        function enqueueAttendance(payloadObj) {
+            syncQueue.push(payloadObj);
+            updateQueueUI();
+            flushQueue();
+        }
+
+        async function flushQueue() {
+            if (isFlushingQueue || syncQueue.length === 0) return;
+            isFlushingQueue = true;
+
+            while (syncQueue.length > 0) {
+                const item = syncQueue[0];
+                try {
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(item)
+                    });
+                    syncQueue.shift();
+                    updateQueueUI();
+                } catch (err) {
+                    console.warn("Gagal kirim background, akan dicoba ulang:", err);
+                    setTimeout(flushQueue, 3000);
+                    break;
+                }
+            }
+
+            isFlushingQueue = false;
+        }
+
+        // FUNGSI SCAN SUPER CEPAT (OPTIMISTIC UI: < 0.05 DETIK)
         function onScanSuccess(decodedText) {
             if (isCooldown) return;
             isCooldown = true;
-        
+
             const cleanNo = decodedText.trim().toUpperCase();
-            document.getElementById('scanCooldownOverlay').classList.remove('hidden');
-        
             const now = new Date();
             const dateStr = now.toISOString().split('T')[0];
             const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        
-            // Menggunakan URLSearchParams / Form Data agar tidak bentrok CORS preflight
-            const payload = JSON.stringify({
-                waktu: `${dateStr} ${timeStr}`,
-                no_anggota: cleanNo,
-                petugas: "Petugas Gate"
-            });
-        
+
+            // 1. Cek cepat di cache lokal (O(1) Map lookup)
+            const jemaat = masterMap.get(cleanNo);
+
+            if (jemaat) {
+                if (scannedTodaySet.has(cleanNo)) {
+                    playSound("error");
+                    showModal("warning", jemaat.nama, jemaat.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
+                } else {
+                    scannedTodaySet.add(cleanNo);
+                    saveScannedToday();
+                    playSound("success");
+                    showModal("success", jemaat.nama, jemaat.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
+
+                    // Kirim ke Google Sheets di belakang layar (tidak perlu ditunggu!)
+                    enqueueAttendance({
+                        waktu: `${dateStr} ${timeStr}`,
+                        no_anggota: cleanNo,
+                        petugas: selectedPetugas
+                    });
+                }
+
+                // Cooldown singkat 1.5 detik biar antrean langsung jalan
+                setTimeout(() => {
+                    hideModal();
+                    isCooldown = false;
+                }, 1500);
+                return;
+            }
+
+            // 2. Fallback: Kalau master data kosong / belum ketemu di cache lokal, baru tanya server
+            document.getElementById('scanCooldownOverlay').classList.remove('hidden');
             fetch(SCRIPT_URL, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'text/plain;charset=utf-8'
-                },
-                body: payload
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    waktu: `${dateStr} ${timeStr}`,
+                    no_anggota: cleanNo,
+                    petugas: selectedPetugas
+                })
             })
             .then(res => res.json())
             .then(response => {
                 document.getElementById('scanCooldownOverlay').classList.add('hidden');
-        
                 if (response.status === "success") {
+                    scannedTodaySet.add(cleanNo);
+                    saveScannedToday();
+                    masterMap.set(cleanNo, { id: cleanNo, nama: response.nama, gbi: response.gbi });
                     playSound("success");
                     showModal("success", response.nama, response.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
                 } else if (response.status === "already_exists") {
+                    scannedTodaySet.add(cleanNo);
+                    saveScannedToday();
                     playSound("error");
                     showModal("warning", response.nama, response.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
-                } else if (response.status === "not_found") {
-                    playSound("error");
-                    showModal("error", "Data Tidak Ditemukan", "---", cleanNo, "Gagal Verifikasi!", "Nomor Anggota tidak ada di Master Data.");
                 } else {
                     playSound("error");
-                    showModal("error", "Terjadi Kesalahan", "---", cleanNo, "Gagal!", response.message || "Terjadi kesalahan sistem.");
+                    showModal("error", "Data Tidak Ditemukan", "---", cleanNo, "Gagal Verifikasi!", "Nomor Anggota tidak ada di Master Data.");
                 }
             })
-            .catch(err => {
-                console.error("Fetch Error:", err);
+            .catch(() => {
                 document.getElementById('scanCooldownOverlay').classList.add('hidden');
                 playSound("error");
                 showModal("error", "Gagal Koneksi", "---", cleanNo, "Koneksi Error!", "Gagal terhubung ke Google Sheets.");
@@ -280,7 +453,7 @@
                 setTimeout(() => {
                     hideModal();
                     isCooldown = false;
-                }, 3000);
+                }, 1800);
             });
         }
 
