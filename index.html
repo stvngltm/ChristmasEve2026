@@ -106,9 +106,9 @@
                 <p id="modalJemaatID" class="text-[11px] font-mono text-slate-500 mt-1 break-all">ID: ---</p>
 
                 <div class="mt-5 pt-3 border-t border-slate-800 flex items-center justify-center">
-                    <span class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                        <i class="fa-solid fa-bolt text-emerald-400"></i> Tersimpan instan • Mengirim ke cloud...
-                    </span>
+                    <button onclick="forceCloseModal()" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800/80 border border-emerald-500/30 transition">
+                        <i class="fa-solid fa-bolt"></i> Siap scan berikutnya (Tap jika macet)
+                    </button>
                 </div>
             </div>
         </div>
@@ -123,7 +123,10 @@
         </div>
         <div class="flex items-center justify-between text-[11px] px-2">
             <span id="queueStatusText" class="text-emerald-400/90"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Semua presensi tersinkron</span>
-            <span id="todayCountText" class="text-slate-400 font-semibold">Hadir: 0</span>
+            <div class="flex items-center gap-2">
+                <span id="todayCountText" class="text-slate-400 font-semibold">Hadir: 0</span>
+                <button onclick="resetLocalAttendance()" title="Reset cache hitungan hadir di HP ini" class="text-rose-400/90 hover:text-rose-300 underline text-[10px]">Reset Hadir</button>
+            </div>
         </div>
     </footer>
 
@@ -224,15 +227,22 @@
             document.getElementById('todayCountText').textContent = `Hadir: ${scannedTodaySet.size}`;
         }
 
-        function updateQueueUI() {
-            const el = document.getElementById('queueStatusText');
-            if (syncQueue.length === 0) {
-                el.className = "text-emerald-400/90";
-                el.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Semua presensi tersinkron`;
-            } else {
-                el.className = "text-amber-400";
-                el.innerHTML = `<i class="fa-solid fa-cloud-arrow-up animate-bounce mr-1"></i> Mengirim ${syncQueue.length} data ke Sheets...`;
+        function resetLocalAttendance() {
+            scannedTodaySet.clear();
+            try {
+                localStorage.removeItem(LS_SCANNED_KEY);
+            } catch (e) {}
+            updateTodayCount();
+            const statusEl = document.getElementById('syncStatusText');
+            if (statusEl) {
+                statusEl.innerHTML = `<i class="fa-solid fa-rotate-left text-amber-400 mr-1"></i> Cache hadir di HP direset (0)`;
             }
+        }
+
+        function forceCloseModal() {
+            hideModal();
+            document.getElementById('scanCooldownOverlay').classList.add('hidden');
+            isCooldown = false;
         }
 
         function playSound(type = "success") {
@@ -381,6 +391,18 @@
         }
 
         // ANTREAN BACKGROUND: Kirim presensi ke Google Sheets tanpa menahan UI kamera
+        function updateQueueUI() {
+            const el = document.getElementById('queueStatusText');
+            if (!el) return;
+            if (syncQueue.length === 0) {
+                el.className = "text-emerald-400/90";
+                el.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Semua presensi tersinkron`;
+            } else {
+                el.className = "text-amber-400";
+                el.innerHTML = `<i class="fa-solid fa-arrows-rotate animate-spin mr-1"></i> Mengirim ${syncQueue.length} presensi...`;
+            }
+        }
+
         function enqueueAttendance(payloadObj) {
             syncQueue.push(payloadObj);
             updateQueueUI();
@@ -416,81 +438,90 @@
             if (isCooldown) return;
             isCooldown = true;
 
-            const cleanNo = decodedText.trim().toUpperCase();
-            const now = new Date();
-            const dateStr = now.toISOString().split('T')[0];
-            const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            try {
+                const cleanNo = String(decodedText || "").trim().toUpperCase();
+                if (!cleanNo) {
+                    isCooldown = false;
+                    return;
+                }
+                const now = new Date();
+                const dateStr = now.toISOString().split('T')[0];
+                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-            // 1. Cek cepat di cache lokal (O(1) Map lookup)
-            const jemaat = masterMap.get(cleanNo);
+                // 1. Cek cepat di cache lokal (O(1) Map lookup)
+                const jemaat = masterMap.get(cleanNo);
 
-            if (jemaat) {
-                if (scannedTodaySet.has(cleanNo)) {
-                    playSound("error");
-                    showModal("warning", jemaat.nama, jemaat.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
-                } else {
-                    scannedTodaySet.add(cleanNo);
-                    saveScannedToday();
-                    playSound("success");
-                    showModal("success", jemaat.nama, jemaat.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
+                if (jemaat) {
+                    if (scannedTodaySet.has(cleanNo)) {
+                        playSound("error");
+                        showModal("warning", jemaat.nama, jemaat.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
+                    } else {
+                        scannedTodaySet.add(cleanNo);
+                        saveScannedToday();
+                        playSound("success");
+                        showModal("success", jemaat.nama, jemaat.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
 
-                    // Kirim ke Google Sheets di belakang layar (tidak perlu ditunggu!)
-                    enqueueAttendance({
+                        // Kirim ke Google Sheets di belakang layar (tidak perlu ditunggu!)
+                        enqueueAttendance({
+                            waktu: `${dateStr} ${timeStr}`,
+                            no_anggota: cleanNo,
+                            petugas: selectedPetugas
+                        });
+                    }
+
+                    // Cooldown singkat 1.5 detik biar antrean langsung jalan
+                    setTimeout(() => {
+                        hideModal();
+                        isCooldown = false;
+                    }, 1500);
+                    return;
+                }
+
+                // 2. Fallback: Kalau master data kosong / belum ketemu di cache lokal, baru tanya server
+                document.getElementById('scanCooldownOverlay').classList.remove('hidden');
+                fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
                         waktu: `${dateStr} ${timeStr}`,
                         no_anggota: cleanNo,
                         petugas: selectedPetugas
-                    });
-                }
-
-                // Cooldown singkat 1.5 detik biar antrean langsung jalan
-                setTimeout(() => {
-                    hideModal();
-                    isCooldown = false;
-                }, 1500);
-                return;
-            }
-
-            // 2. Fallback: Kalau master data kosong / belum ketemu di cache lokal, baru tanya server
-            document.getElementById('scanCooldownOverlay').classList.remove('hidden');
-            fetch(SCRIPT_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({
-                    waktu: `${dateStr} ${timeStr}`,
-                    no_anggota: cleanNo,
-                    petugas: selectedPetugas
+                    })
                 })
-            })
-            .then(res => res.json())
-            .then(response => {
-                document.getElementById('scanCooldownOverlay').classList.add('hidden');
-                if (response.status === "success") {
-                    scannedTodaySet.add(cleanNo);
-                    saveScannedToday();
-                    masterMap.set(cleanNo, { id: cleanNo, nama: response.nama, gbi: response.gbi });
-                    playSound("success");
-                    showModal("success", response.nama, response.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
-                } else if (response.status === "already_exists") {
-                    scannedTodaySet.add(cleanNo);
-                    saveScannedToday();
+                .then(res => res.json())
+                .then(response => {
+                    document.getElementById('scanCooldownOverlay').classList.add('hidden');
+                    if (response.status === "success") {
+                        scannedTodaySet.add(cleanNo);
+                        saveScannedToday();
+                        masterMap.set(cleanNo, { id: cleanNo, nama: response.nama, gbi: response.gbi });
+                        playSound("success");
+                        showModal("success", response.nama, response.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
+                    } else if (response.status === "already_exists") {
+                        scannedTodaySet.add(cleanNo);
+                        saveScannedToday();
+                        playSound("error");
+                        showModal("warning", response.nama, response.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
+                    } else {
+                        playSound("error");
+                        showModal("error", "Data Tidak Ditemukan", "---", cleanNo, "Gagal Verifikasi!", "Nomor Anggota tidak ada di Master Data.");
+                    }
+                })
+                .catch(() => {
+                    document.getElementById('scanCooldownOverlay').classList.add('hidden');
                     playSound("error");
-                    showModal("warning", response.nama, response.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
-                } else {
-                    playSound("error");
-                    showModal("error", "Data Tidak Ditemukan", "---", cleanNo, "Gagal Verifikasi!", "Nomor Anggota tidak ada di Master Data.");
-                }
-            })
-            .catch(() => {
-                document.getElementById('scanCooldownOverlay').classList.add('hidden');
-                playSound("error");
-                showModal("error", "Gagal Koneksi", "---", cleanNo, "Koneksi Error!", "Gagal terhubung ke Google Sheets.");
-            })
-            .finally(() => {
-                setTimeout(() => {
-                    hideModal();
-                    isCooldown = false;
-                }, 1800);
-            });
+                    showModal("error", "Gagal Koneksi", "---", cleanNo, "Koneksi Error!", "Gagal terhubung ke Google Sheets.");
+                })
+                .finally(() => {
+                    setTimeout(() => {
+                        hideModal();
+                        isCooldown = false;
+                    }, 1800);
+                });
+            } catch (err) {
+                console.error("Scan error:", err);
+                forceCloseModal();
+            }
         }
 
         function showModal(type, nama, gbi, id, titleText, subText) {
