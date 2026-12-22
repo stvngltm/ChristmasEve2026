@@ -66,47 +66,6 @@
     .btn-flash.active { background: #eab308; color: #0f172a; }
     .btn-restart { background: #0284c7; color: #fff; }
     .btn-reset { background: #dc2626; color: #fff; }
-    .manual-box {
-      margin-top: 16px;
-      padding: 14px;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 10px;
-    }
-    .manual-box label {
-      display: block;
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 8px;
-      color: #cbd5e1;
-    }
-    .manual-row {
-      display: flex;
-      gap: 8px;
-    }
-    .manual-row input {
-      flex: 1;
-      padding: 10px 12px;
-      font-size: 16px;
-      letter-spacing: 0.5px;
-      border: 1px solid #475569;
-      border-radius: 8px;
-      background: #1e293b;
-      color: #fff;
-      outline: none;
-    }
-    .manual-row input:focus { border-color: #38bdf8; }
-    .btn-submit {
-      padding: 10px 16px;
-      font-size: 15px;
-      font-weight: 600;
-      border: none;
-      border-radius: 8px;
-      background: #2563eb;
-      color: #fff;
-      cursor: pointer;
-    }
-    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
     .status {
       margin-top: 14px;
       padding: 12px;
@@ -138,23 +97,6 @@
       <button id="btnReset" class="btn btn-reset" type="button">Reset</button>
     </div>
 
-    <div class="manual-box">
-      <label for="manualKaj">Input Manual (Angka Saja)</label>
-      <div class="manual-row">
-        <input
-          type="text"
-          id="manualKaj"
-          placeholder="Contoh: 20250120010077"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          autocomplete="off"
-        />
-        <button id="btnManualSubmit" class="btn-submit" type="button">
-          Check-in
-        </button>
-      </div>
-    </div>
-
     <div id="statusBox" class="status"></div>
   </div>
 
@@ -170,8 +112,6 @@
     let scanCount = Number(localStorage.getItem("ce2026_scan_count") || 0);
 
     const statusBox = document.getElementById("statusBox");
-    const manualInput = document.getElementById("manualKaj");
-    const btnManual = document.getElementById("btnManualSubmit");
     const btnFlash = document.getElementById("btnFlash");
     const btnRestart = document.getElementById("btnRestart");
     const btnReset = document.getElementById("btnReset");
@@ -208,18 +148,11 @@
       return cleaned.replace(/\D/g, "");
     }
 
-    // Paksa kolom manual hanya angka
-    manualInput.addEventListener("input", () => {
-      manualInput.value = manualInput.value.replace(/\D/g, "");
-    });
-
-    async function kirimAbsensi(rawValue, sumber) {
+    async function kirimAbsensi(rawValue) {
       const kode = extractCode(rawValue);
       if (!kode || isProcessing) return;
 
       isProcessing = true;
-      btnManual.disabled = true;
-      btnManual.textContent = "...";
       scannerStateEl.textContent = "Memproses...";
       showStatus(`Memproses ${kode}...`, "loading");
 
@@ -230,7 +163,7 @@
           body: JSON.stringify({
             kode: kode,
             raw: rawValue,
-            sumber: sumber
+            sumber: "QR"
           })
         });
 
@@ -238,10 +171,6 @@
         if (data.status === "ok" || data.success) {
           updateCounter(scanCount + 1);
           showStatus(data.message || `Berhasil check-in: ${kode}`, "success");
-          if (sumber === "MANUAL") {
-            manualInput.value = "";
-            manualInput.focus();
-          }
         } else {
           showStatus(data.message || `Gagal: ${kode}`, "error");
         }
@@ -249,8 +178,6 @@
         console.error(err);
         showStatus("Koneksi error. Coba ulangi lagi.", "error");
       } finally {
-        btnManual.disabled = false;
-        btnManual.textContent = "Check-in";
         setTimeout(() => {
           isProcessing = false;
           scannerStateEl.textContent = "Siap";
@@ -265,7 +192,7 @@
       }
       lastScannedCode = decodedText;
       lastScannedTime = now;
-      kirimAbsensi(decodedText, "QR");
+      kirimAbsensi(decodedText);
     }
 
     async function startScanner() {
@@ -282,7 +209,7 @@
         );
       } catch (err) {
         scannerStateEl.textContent = "Kamera off";
-        showStatus("Kamera tidak bisa dibuka. Gunakan input manual di bawah.", "error");
+        showStatus("Kamera tidak bisa dibuka. Pastikan izin kamera aktif.", "error");
         console.error(err);
       }
     }
@@ -311,7 +238,6 @@
       lastScannedCode = "";
       lastScannedTime = 0;
       isProcessing = false;
-      manualInput.value = "";
       statusBox.className = "status";
       statusBox.textContent = "";
       scannerStateEl.textContent = "Siap";
@@ -329,23 +255,6 @@
       } catch (err) {
         showStatus("Flash tidak didukung di perangkat ini.", "error");
         flashOn = false;
-      }
-    });
-
-    btnManual.addEventListener("click", () => {
-      const val = manualInput.value.replace(/\D/g, "").trim();
-      if (!val) {
-        showStatus("Masukkan nomor jemaat (angka saja).", "error");
-        manualInput.focus();
-        return;
-      }
-      kirimAbsensi(val, "MANUAL");
-    });
-
-    manualInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        btnManual.click();
       }
     });
 
