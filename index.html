@@ -1,563 +1,285 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scanner Presensi Jemaat GBI</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- HTML5-QRCode Library -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <!-- Custom Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-        #reader { border: none !important; }
-        #reader video { object-fit: cover !important; border-radius: 1rem; width: 100% !important; }
-        #reader__scan_region { background: rgba(0, 0, 0, 0.05); border-radius: 1rem; }
-        #reader__dashboard { padding: 0.5rem !important; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presensi Jemaat - Christmas Eve 2026</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 460px;
+      background: #1e293b;
+      padding: 18px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    h2 {
+      margin: 0 0 14px;
+      text-align: center;
+      font-size: 20px;
+      color: #facc15;
+    }
+    #reader {
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #000;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn {
+      flex: 1;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-flash { background: #334155; color: #f8fafc; }
+    .btn-flash.active { background: #eab308; color: #0f172a; }
+    .manual-box {
+      margin-top: 16px;
+      padding: 14px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+    .manual-box label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #cbd5e1;
+    }
+    .manual-row {
+      display: flex;
+      gap: 8px;
+    }
+    .manual-row input {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #fff;
+      outline: none;
+    }
+    .manual-row input:focus { border-color: #38bdf8; }
+    .btn-submit {
+      padding: 10px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      text-align: center;
+      display: none;
+    }
+    .status.loading { display: block; background: #1e40af; color: #dbeafe; }
+    .status.success { display: block; background: #166534; color: #dcfce7; }
+    .status.error   { display: block; background: #991b1b; color: #fee2e2; }
+  </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-4 sm:p-6">
+<body>
 
-    <!-- Header Minimalis -->
-    <header class="max-w-md w-full mx-auto text-center my-2">
-        <div class="inline-flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 px-4 py-2 rounded-full mb-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">Gate Presensi Express</span>
-        </div>
-        <h1 class="text-xl sm:text-2xl font-bold text-white">Christmas Eve 2026</h1>
-        <h3 class="text-sm sm:text-base font-semibold text-slate-300">GBI ITC Cipulir &amp; GBI Hasyim Ashari</h3>
-        <p class="text-xs text-slate-400 mt-1">Arahkan QR Code / Barcode Kartu Jemaat ke Kamera</p>
-    </header>
+  <div class="container">
+    <h2>Presensi Christmas Eve 2026</h2>
 
-    <!-- Main Scanner Box -->
-    <main class="max-w-md w-full mx-auto my-auto flex flex-col gap-4">
-        
-        <!-- Frame Kamera -->
-        <div class="relative bg-slate-800 border border-slate-700/80 rounded-2xl p-3 shadow-2xl overflow-hidden">
-            <div id="reader" class="w-full rounded-xl overflow-hidden min-h-[300px]"></div>
+    <!-- Area Kamera Scanner -->
+    <div id="reader"></div>
 
-            <!-- Overlay Loading (Hanya muncul saat master data belum siap) -->
-            <div id="scanCooldownOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 z-20 transition-all">
-                <div class="bg-indigo-600 p-4 rounded-full mb-3 animate-bounce shadow-lg shadow-indigo-500/50">
-                    <i class="fa-solid fa-qrcode text-2xl text-white"></i>
-                </div>
-                <p id="cooldownText" class="font-bold text-base text-white">Memproses QR Code...</p>
-                <span class="text-xs text-slate-400 mt-1">Menunggu Master Data selesai dimuat</span>
-            </div>
-        </div>
+    <!-- Kontrol Flash -->
+    <div class="controls">
+      <button id="btnFlash" class="btn btn-flash" type="button">Flash: OFF</button>
+    </div>
 
-        <!-- Kontrol Kamera -->
-        <div class="flex items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
-            <button id="btnStartScan" onclick="startScanner()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 shadow-md">
-                <i class="fa-solid fa-play"></i> Mulai Kamera
-            </button>
-            <button id="btnStopScan" onclick="stopScanner()" class="hidden flex-1 py-2.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2">
-                <i class="fa-solid fa-stop"></i> Matikan Kamera
-            </button>
+    <!-- Input Manual (Untuk Barcode Cipulir yang tidak standar) -->
+    <div class="manual-box">
+      <label for="manualKaj">Input Manual (Jika Barcode Gagal)</label>
+      <div class="manual-row">
+        <input
+          type="text"
+          id="manualKaj"
+          placeholder="Ketik No. KAJ / Jemaat..."
+          autocomplete="off"
+          inputmode="text"
+        />
+        <button id="btnManualSubmit" class="btn-submit" type="button">
+          Check-in
+        </button>
+      </div>
+    </div>
 
-            <button id="btnTorch" onclick="toggleTorch()" title="Nyalakan / Matikan Flash" class="px-3 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0">
-                <i id="iconTorch" class="fa-solid fa-bolt"></i>
-                <span class="hidden sm:inline">Flash</span>
-            </button>
-            
-            <select id="cameraSelect" class="bg-slate-900 border border-slate-700 text-slate-300 rounded-lg text-xs p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="">Pilih Kamera...</option>
-            </select>
-        </div>
+    <!-- Status Notifikasi -->
+    <div id="statusBox" class="status"></div>
+  </div>
 
-        <!-- Pilih Petugas Gate (Gate 1 - Gate 6) -->
-        <div class="flex items-center justify-between gap-3 bg-slate-800/60 border border-slate-700/60 px-3.5 py-2.5 rounded-xl">
-            <label for="petugasSelect" class="text-xs font-semibold text-slate-300 flex items-center gap-2 shrink-0">
-                <i class="fa-solid fa-user-shield text-indigo-400"></i> Petugas:
-            </label>
-            <select id="petugasSelect" onchange="saveSelectedPetugas()" class="flex-1 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg text-xs font-semibold p-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="Gate 1">Gate 1</option>
-                <option value="Gate 2">Gate 2</option>
-                <option value="Gate 3">Gate 3</option>
-                <option value="Gate 4">Gate 4</option>
-                <option value="Gate 5">Gate 5</option>
-                <option value="Gate 6">Gate 6</option>
-            </select>
-        </div>
+  <script>
+    // GANTI dengan URL Web App Google Apps Script lu
+    const SCRIPT_URL = "GANTI_DENGAN_URL_APPS_SCRIPT_LU";
 
-        <!-- Pop-up Modal Notifikasi Hasil Scan -->
-        <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-            <div id="modalBoxContainer" class="bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl transform transition-all scale-100">
-                
-                <div id="modalIconContainer" class="w-16 h-16 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl animate-pulse">
-                    <i id="modalIcon" class="fa-solid fa-circle-check"></i>
-                </div>
-                
-                <span id="modalBranchBadge" class="inline-block bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-semibold px-3 py-1 rounded-full mb-2">
-                    GBI Hasyim Ashari
-                </span>
-                
-                <h3 id="modalTitle" class="text-xl sm:text-2xl font-extrabold text-white mb-2 leading-tight">
-                    Selamat Datang,<br><span id="modalJemaatName" class="text-emerald-400">---</span>!
-                </h3>
-                
-                <p id="modalSubMessage" class="text-sm font-medium text-slate-300 mt-2">
-                    Selamat beribadah! 🙏✨
-                </p>
-                <p id="modalJemaatID" class="text-[11px] font-mono text-slate-500 mt-1 break-all">ID: ---</p>
+    let html5QrCode;
+    let isProcessing = false;
+    let flashOn = false;
+    let lastScannedCode = "";
+    let lastScannedTime = 0;
 
-                <div class="mt-5 pt-3 border-t border-slate-800 flex items-center justify-center">
-                    <button onclick="forceCloseModal()" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800/80 border border-emerald-500/30 transition">
-                        <i class="fa-solid fa-bolt"></i> Siap scan berikutnya (Tap jika macet)
-                    </button>
-                </div>
-            </div>
-        </div>
+    const statusBox = document.getElementById("statusBox");
+    const manualInput = document.getElementById("manualKaj");
+    const btnManual = document.getElementById("btnManualSubmit");
+    const btnFlash = document.getElementById("btnFlash");
 
-    </main>
+    function showStatus(msg, type) {
+      statusBox.textContent = msg;
+      statusBox.className = "status " + type;
+    }
 
-    <!-- Footer Status Sync & Antrean Background -->
-    <footer class="max-w-md w-full mx-auto text-center mt-4 space-y-1.5">
-        <div class="flex items-center justify-between text-[11px] text-slate-400 px-2">
-            <span id="syncStatusText"><i class="fa-solid fa-arrows-rotate animate-spin mr-1"></i> Sync Master Data...</span>
-            <button onclick="loadMasterData()" class="hover:text-white transition underline">Reload Master</button>
-        </div>
-        <div class="flex items-center justify-between text-[11px] px-2">
-            <span id="queueStatusText" class="text-emerald-400/90"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> Semua presensi tersinkron</span>
-            <div class="flex items-center gap-2">
-                <span id="todayCountText" class="text-slate-400 font-semibold">Hadir: 0</span>
-                <button onclick="resetLocalAttendance()" title="Reset cache hitungan hadir di HP ini" class="text-rose-400/90 hover:text-rose-300 underline text-[10px]">Reset Hadir</button>
-            </div>
-        </div>
-    </footer>
-
-    <!-- JavaScript Logic (Optimized: Local Map Cache + Optimistic UI + Background Queue) -->
-    <script>
-        // URL Apps Script Terbaru
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7Dgu9C_40WdrNEDRe03t7zJv3ldpnCAjDbVYSi5BqtBLohAChv0s2s7qFYmDzQSUP/exec";
-
-        // Key penyimpanan lokal agar tahan refresh / sinyal drop
-        const LS_MASTER_KEY = "gbi_master_jemaat_v2";
-        const LS_SCANNED_KEY = "gbi_scanned_today_" + new Date().toISOString().split('T')[0];
-        const LS_PETUGAS_KEY = "gbi_selected_petugas";
-
-        let html5QrCode = null;
-        let isScanning = false;
-        let isCooldown = false;
-        let isTorchOn = false;
-        let selectedPetugas = "Gate 1";
-
-        // Index cepat O(1) pakai Map supaya pencarian < 1 milidetik
-        let masterMap = new Map();
-        let scannedTodaySet = new Set();
-
-        // Antrean kirim presensi di background
-        let syncQueue = [];
-        let isFlushingQueue = false;
-
-        // AudioContext dibuat sekali saja agar beep tidak delay
-        let sharedAudioCtx = null;
-
-        window.onload = function() {
-            loadSelectedPetugas();
-            loadLocalCacheFirst();
-            loadMasterData();
-            initCameraList();
-        };
-
-        function loadSelectedPetugas() {
-            try {
-                const saved = localStorage.getItem(LS_PETUGAS_KEY);
-                if (saved) selectedPetugas = saved;
-            } catch (e) {}
-            const sel = document.getElementById('petugasSelect');
-            if (sel) sel.value = selectedPetugas;
+    // Normalisasi jika hasil scan berupa URL KAJ (ambil bagian kode/ID terakhir)
+    function extractCode(raw) {
+      const cleaned = raw.trim();
+      if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
+        try {
+          const url = new URL(cleaned);
+          const idParam = url.searchParams.get("id") || url.searchParams.get("kaj") || url.searchParams.get("kode");
+          if (idParam) return idParam.trim();
+          const parts = url.pathname.split("/").filter(Boolean);
+          return parts[parts.length - 1] || cleaned;
+        } catch {
+          return cleaned;
         }
+      }
+      return cleaned;
+    }
 
-        function saveSelectedPetugas() {
-            const sel = document.getElementById('petugasSelect');
-            if (!sel) return;
-            selectedPetugas = sel.value;
-            try {
-                localStorage.setItem(LS_PETUGAS_KEY, selectedPetugas);
-            } catch (e) {}
+    // Kirim data presensi ke Google Apps Script
+    async function kirimAbsensi(rawValue, sumber) {
+      const kode = extractCode(rawValue);
+      if (!kode || isProcessing) return;
+
+      isProcessing = true;
+      btnManual.disabled = true;
+      btnManual.textContent = "...";
+      showStatus(`Memproses ${kode}...`, "loading");
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            kode: kode,
+            raw: rawValue,
+            sumber: sumber, // "QR" atau "MANUAL"
+            waktu: new Date().toISOString()
+          })
+        });
+
+        const data = await res.json();
+        if (data.status === "ok" || data.success) {
+          showStatus(data.message || `Berhasil check-in: ${kode}`, "success");
+          if (sumber === "MANUAL") {
+            manualInput.value = "";
+            manualInput.focus();
+          }
+        } else {
+          showStatus(data.message || `Gagal: ${kode}`, "error");
         }
+      } catch (err) {
+        console.error(err);
+        showStatus("Koneksi error. Coba ulangi lagi.", "error");
+      } finally {
+        btnManual.disabled = false;
+        btnManual.textContent = "Check-in";
+        // Jeda singkat agar kamera tidak langsung double-scan kode yang sama
+        setTimeout(() => { isProcessing = false; }, 1200);
+      }
+    }
 
-        // Muat cache lokal segera supaya langsung bisa scan dalam 0 detik saat halaman dibuka
-        function loadLocalCacheFirst() {
-            try {
-                const cachedMaster = localStorage.getItem(LS_MASTER_KEY);
-                if (cachedMaster) {
-                    const parsed = JSON.parse(cachedMaster);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        indexMasterData(parsed);
-                        document.getElementById('syncStatusText').innerHTML =
-                            `<i class="fa-solid fa-bolt text-amber-400 mr-1"></i> ${parsed.length} Data (Cache) • Memperbarui...`;
-                    }
-                }
-                const cachedScanned = localStorage.getItem(LS_SCANNED_KEY);
-                if (cachedScanned) {
-                    scannedTodaySet = new Set(JSON.parse(cachedScanned));
-                    updateTodayCount();
-                }
-            } catch (e) {}
-        }
+    // Callback saat QR berhasil terbaca
+    function onScanSuccess(decodedText) {
+      const now = Date.now();
+      if (decodedText === lastScannedCode && (now - lastScannedTime) < 3000) {
+        return; // Abaikan duplicate scan dalam 3 detik
+      }
+      lastScannedCode = decodedText;
+      lastScannedTime = now;
+      kirimAbsensi(decodedText, "QR");
+    }
 
-        // Indexing pintar: otomatis mengenali nama kolom dari Google Sheets (noAnggota/no_anggota/id, namaJemaat/nama, gbiCabang/gbi)
-        function indexMasterData(dataArray) {
-            masterMap.clear();
-            dataArray.forEach(row => {
-                const rawId = row.noAnggota ?? row.no_anggota ?? row.noKartu ?? row.id ?? row[0] ?? "";
-                const nama = row.namaJemaat ?? row.nama ?? row[1] ?? "Jemaat";
-                const gbi = row.gbiCabang ?? row.gbi ?? row[2] ?? "GBI";
-                const cleanId = String(rawId).trim().toUpperCase();
-                if (cleanId) {
-                    masterMap.set(cleanId, { id: cleanId, nama: String(nama).trim(), gbi: String(gbi).trim() });
-                }
-            });
-        }
+    // Inisialisasi Kamera Belakang
+    function startScanner() {
+      html5QrCode = new Html5Qrcode("reader");
+      html5QrCode.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        onScanSuccess,
+        () => {}
+      ).catch(err => {
+        showStatus("Kamera tidak bisa dibuka. Gunakan input manual di bawah.", "error");
+        console.error(err);
+      });
+    }
 
-        function saveScannedToday() {
-            try {
-                localStorage.setItem(LS_SCANNED_KEY, JSON.stringify([...scannedTodaySet]));
-            } catch (e) {}
-            updateTodayCount();
-        }
+    // Toggle Flash Kamera
+    btnFlash.addEventListener("click", async () => {
+      if (!html5QrCode) return;
+      try {
+        flashOn = !flashOn;
+        await html5QrCode.applyVideoConstraints({
+          advanced: [{ torch: flashOn }]
+        });
+        btnFlash.textContent = flashOn ? "Flash: ON" : "Flash: OFF";
+        btnFlash.classList.toggle("active", flashOn);
+      } catch (err) {
+        showStatus("Flash tidak didukung di perangkat ini.", "error");
+        flashOn = false;
+      }
+    });
 
-        function updateTodayCount() {
-            document.getElementById('todayCountText').textContent = `Hadir: ${scannedTodaySet.size}`;
-        }
+    // Event Submit Manual
+    btnManual.addEventListener("click", () => {
+      const val = manualInput.value.trim();
+      if (!val) {
+        showStatus("Masukkan nomor jemaat / KAJ terlebih dahulu.", "error");
+        manualInput.focus();
+        return;
+      }
+      kirimAbsensi(val, "MANUAL");
+    });
 
-        function resetLocalAttendance() {
-            scannedTodaySet.clear();
-            try {
-                localStorage.removeItem(LS_SCANNED_KEY);
-            } catch (e) {}
-            updateTodayCount();
-            const statusEl = document.getElementById('syncStatusText');
-            if (statusEl) {
-                statusEl.innerHTML = `<i class="fa-solid fa-rotate-left text-amber-400 mr-1"></i> Cache hadir di HP direset (0)`;
-            }
-        }
+    // Support tekan Enter di input manual
+    manualInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        btnManual.click();
+      }
+    });
 
-        function forceCloseModal() {
-            hideModal();
-            document.getElementById('scanCooldownOverlay').classList.add('hidden');
-            isCooldown = false;
-        }
-
-        function playSound(type = "success") {
-            try {
-                if (!sharedAudioCtx) {
-                    sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                }
-                if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume();
-
-                if (type === "success") {
-                    const osc1 = sharedAudioCtx.createOscillator();
-                    const gain1 = sharedAudioCtx.createGain();
-                    osc1.type = 'sine';
-                    osc1.frequency.setValueAtTime(587.33, sharedAudioCtx.currentTime);
-                    gain1.gain.setValueAtTime(0.22, sharedAudioCtx.currentTime);
-                    gain1.gain.exponentialRampToValueAtTime(0.01, sharedAudioCtx.currentTime + 0.09);
-                    osc1.connect(gain1);
-                    gain1.connect(sharedAudioCtx.destination);
-                    osc1.start();
-                    osc1.stop(sharedAudioCtx.currentTime + 0.09);
-
-                    setTimeout(() => {
-                        const osc2 = sharedAudioCtx.createOscillator();
-                        const gain2 = sharedAudioCtx.createGain();
-                        osc2.type = 'sine';
-                        osc2.frequency.setValueAtTime(880, sharedAudioCtx.currentTime);
-                        gain2.gain.setValueAtTime(0.22, sharedAudioCtx.currentTime);
-                        gain2.gain.exponentialRampToValueAtTime(0.01, sharedAudioCtx.currentTime + 0.18);
-                        osc2.connect(gain2);
-                        gain2.connect(sharedAudioCtx.destination);
-                        osc2.start();
-                        osc2.stop(sharedAudioCtx.currentTime + 0.18);
-                    }, 70);
-                } else {
-                    const osc = sharedAudioCtx.createOscillator();
-                    const gain = sharedAudioCtx.createGain();
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(220, sharedAudioCtx.currentTime);
-                    gain.gain.setValueAtTime(0.25, sharedAudioCtx.currentTime);
-                    gain.gain.exponentialRampToValueAtTime(0.01, sharedAudioCtx.currentTime + 0.25);
-                    osc.connect(gain);
-                    gain.connect(sharedAudioCtx.destination);
-                    osc.start();
-                    osc.stop(sharedAudioCtx.currentTime + 0.25);
-                }
-            } catch (e) {}
-        }
-
-        function loadMasterData() {
-            const statusEl = document.getElementById('syncStatusText');
-            statusEl.innerHTML = `<i class="fa-solid fa-arrows-rotate animate-spin mr-1"></i> Sync Master Data...`;
-
-            fetch(SCRIPT_URL)
-                .then(res => res.json())
-                .then(data => {
-                    if (Array.isArray(data) && data.length > 0) {
-                        indexMasterData(data);
-                        try { localStorage.setItem(LS_MASTER_KEY, JSON.stringify(data)); } catch (e) {}
-                        statusEl.innerHTML = `<i class="fa-solid fa-cloud-check text-emerald-400 mr-1"></i> ${data.length} Master Jemaat Siap (Instan)`;
-                    } else {
-                        statusEl.innerHTML = `<i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Master Data Kosong`;
-                    }
-                })
-                .catch(err => {
-                    console.error("Gagal sync master data:", err);
-                    if (masterMap.size > 0) {
-                        statusEl.innerHTML = `<i class="fa-solid fa-wifi text-amber-400 mr-1"></i> Mode Offline (${masterMap.size} data cache)`;
-                    } else {
-                        statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i> Sync Offline`;
-                    }
-                });
-        }
-
-        async function initCameraList() {
-            const cameraSelect = document.getElementById('cameraSelect');
-            cameraSelect.innerHTML = '<option value="">Pilih Kamera...</option>';
-            try {
-                const devices = await Html5Qrcode.getCameras();
-                if (devices && devices.length > 0) {
-                    devices.forEach((device, index) => {
-                        const opt = document.createElement('option');
-                        opt.value = device.id;
-                        opt.text = device.label || `Kamera ${index + 1}`;
-                        cameraSelect.appendChild(opt);
-                    });
-                    startScanner();
-                }
-            } catch (err) {
-                console.error(err);
-            }
-        }
-
-        function startScanner() {
-            if (isScanning) return;
-            const selectedCameraId = document.getElementById('cameraSelect').value;
-            const config = { fps: 15, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
-            html5QrCode = new Html5Qrcode("reader");
-            const cameraConfig = selectedCameraId ? { deviceId: { exact: selectedCameraId } } : { facingMode: "environment" };
-
-            html5QrCode.start(cameraConfig, config, onScanSuccess, null).then(() => {
-                isScanning = true;
-                document.getElementById('btnStartScan').classList.add('hidden');
-                document.getElementById('btnStopScan').classList.remove('hidden');
-            }).catch(err => console.error(err));
-        }
-
-        function stopScanner() {
-            if (html5QrCode && isScanning) {
-                html5QrCode.stop().then(() => {
-                    html5QrCode.clear();
-                    isScanning = false;
-                    isTorchOn = false;
-                    updateTorchUI();
-                    document.getElementById('btnStartScan').classList.remove('hidden');
-                    document.getElementById('btnStopScan').classList.add('hidden');
-                });
-            }
-        }
-
-        function updateTorchUI() {
-            const btn = document.getElementById('btnTorch');
-            if (!btn) return;
-            if (isTorchOn) {
-                btn.className = "px-3 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shrink-0 shadow-lg shadow-amber-500/40";
-            } else {
-                btn.className = "px-3 py-2.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0";
-            }
-        }
-
-        async function toggleTorch() {
-            if (!html5QrCode || !isScanning) return;
-            try {
-                const nextState = !isTorchOn;
-                await html5QrCode.applyVideoConstraints({
-                    advanced: [{ torch: nextState }]
-                });
-                isTorchOn = nextState;
-                updateTorchUI();
-            } catch (err) {
-                console.warn("Flash/torch tidak didukung di kamera/browser ini:", err);
-                const statusEl = document.getElementById('syncStatusText');
-                if (statusEl) {
-                    statusEl.innerHTML = `<i class="fa-solid fa-bolt-lightning text-amber-400 mr-1"></i> Flash tidak didukung di perangkat ini`;
-                }
-            }
-        }
-
-        // ANTREAN BACKGROUND: Kirim presensi ke Google Sheets tanpa menahan UI kamera
-        function updateQueueUI() {
-            const el = document.getElementById('queueStatusText');
-            if (!el) return;
-            if (syncQueue.length === 0) {
-                el.className = "text-emerald-400/90";
-                el.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1"></i> Semua presensi tersinkron`;
-            } else {
-                el.className = "text-amber-400";
-                el.innerHTML = `<i class="fa-solid fa-arrows-rotate animate-spin mr-1"></i> Mengirim ${syncQueue.length} presensi...`;
-            }
-        }
-
-        function enqueueAttendance(payloadObj) {
-            syncQueue.push(payloadObj);
-            updateQueueUI();
-            flushQueue();
-        }
-
-        async function flushQueue() {
-            if (isFlushingQueue || syncQueue.length === 0) return;
-            isFlushingQueue = true;
-
-            while (syncQueue.length > 0) {
-                const item = syncQueue[0];
-                try {
-                    await fetch(SCRIPT_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify(item)
-                    });
-                    syncQueue.shift();
-                    updateQueueUI();
-                } catch (err) {
-                    console.warn("Gagal kirim background, akan dicoba ulang:", err);
-                    setTimeout(flushQueue, 3000);
-                    break;
-                }
-            }
-
-            isFlushingQueue = false;
-        }
-
-        // FUNGSI SCAN SUPER CEPAT (OPTIMISTIC UI: < 0.05 DETIK)
-        function onScanSuccess(decodedText) {
-            if (isCooldown) return;
-            isCooldown = true;
-
-            try {
-                const cleanNo = String(decodedText || "").trim().toUpperCase();
-                if (!cleanNo) {
-                    isCooldown = false;
-                    return;
-                }
-                const now = new Date();
-                const dateStr = now.toISOString().split('T')[0];
-                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-                // 1. Cek cepat di cache lokal (O(1) Map lookup)
-                const jemaat = masterMap.get(cleanNo);
-
-                if (jemaat) {
-                    if (scannedTodaySet.has(cleanNo)) {
-                        playSound("error");
-                        showModal("warning", jemaat.nama, jemaat.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
-                    } else {
-                        scannedTodaySet.add(cleanNo);
-                        saveScannedToday();
-                        playSound("success");
-                        showModal("success", jemaat.nama, jemaat.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
-
-                        // Kirim ke Google Sheets di belakang layar (tidak perlu ditunggu!)
-                        enqueueAttendance({
-                            waktu: `${dateStr} ${timeStr}`,
-                            no_anggota: cleanNo,
-                            petugas: selectedPetugas
-                        });
-                    }
-
-                    // Cooldown singkat 1.5 detik biar antrean langsung jalan
-                    setTimeout(() => {
-                        hideModal();
-                        isCooldown = false;
-                    }, 1500);
-                    return;
-                }
-
-                // 2. Fallback: Kalau master data kosong / belum ketemu di cache lokal, baru tanya server
-                document.getElementById('scanCooldownOverlay').classList.remove('hidden');
-                fetch(SCRIPT_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        waktu: `${dateStr} ${timeStr}`,
-                        no_anggota: cleanNo,
-                        petugas: selectedPetugas
-                    })
-                })
-                .then(res => res.json())
-                .then(response => {
-                    document.getElementById('scanCooldownOverlay').classList.add('hidden');
-                    if (response.status === "success") {
-                        scannedTodaySet.add(cleanNo);
-                        saveScannedToday();
-                        masterMap.set(cleanNo, { id: cleanNo, nama: response.nama, gbi: response.gbi });
-                        playSound("success");
-                        showModal("success", response.nama, response.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
-                    } else if (response.status === "already_exists") {
-                        scannedTodaySet.add(cleanNo);
-                        saveScannedToday();
-                        playSound("error");
-                        showModal("warning", response.nama, response.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
-                    } else {
-                        playSound("error");
-                        showModal("error", "Data Tidak Ditemukan", "---", cleanNo, "Gagal Verifikasi!", "Nomor Anggota tidak ada di Master Data.");
-                    }
-                })
-                .catch(() => {
-                    document.getElementById('scanCooldownOverlay').classList.add('hidden');
-                    playSound("error");
-                    showModal("error", "Gagal Koneksi", "---", cleanNo, "Koneksi Error!", "Gagal terhubung ke Google Sheets.");
-                })
-                .finally(() => {
-                    setTimeout(() => {
-                        hideModal();
-                        isCooldown = false;
-                    }, 1800);
-                });
-            } catch (err) {
-                console.error("Scan error:", err);
-                forceCloseModal();
-            }
-        }
-
-        function showModal(type, nama, gbi, id, titleText, subText) {
-            const container = document.getElementById('modalBoxContainer');
-            const iconContainer = document.getElementById('modalIconContainer');
-            const icon = document.getElementById('modalIcon');
-            const title = document.getElementById('modalTitle');
-            const sub = document.getElementById('modalSubMessage');
-
-            document.getElementById('modalBranchBadge').innerText = gbi || "GBI Hasyim Ashari";
-            document.getElementById('modalJemaatID').innerText = `ID: ${id}`;
-
-            if (type === "success") {
-                container.className = "bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-500/40 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl";
-                iconContainer.className = "w-16 h-16 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl animate-pulse";
-                icon.className = "fa-solid fa-circle-check";
-                title.innerHTML = `${titleText}<br><span class="text-emerald-400">${nama}</span>!`;
-            } else if (type === "warning") {
-                container.className = "bg-gradient-to-b from-slate-800 to-slate-900 border border-amber-500/40 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl";
-                iconContainer.className = "w-16 h-16 bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl animate-pulse";
-                icon.className = "fa-solid fa-triangle-exclamation";
-                title.innerHTML = `${titleText}<br><span class="text-amber-400">${nama}</span>!`;
-            } else {
-                container.className = "bg-gradient-to-b from-slate-800 to-slate-900 border border-rose-500/40 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl";
-                iconContainer.className = "w-16 h-16 bg-rose-500/20 text-rose-400 border border-rose-500/40 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl animate-pulse";
-                icon.className = "fa-solid fa-circle-xmark";
-                title.innerHTML = `<span class="text-rose-400">${nama}</span>`;
-            }
-
-            sub.innerText = subText;
-            document.getElementById('welcomeModal').classList.remove('hidden');
-        }
-
-        function hideModal() {
-            document.getElementById('welcomeModal').classList.add('hidden');
-        }
-    </script>
+    window.addEventListener("load", startScanner);
+  </script>
 </body>
 </html>
