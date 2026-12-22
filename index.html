@@ -1,264 +1,105 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Presensi Jemaat - Christmas Eve 2026</title>
-  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #0f172a;
-      color: #f8fafc;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .container {
-      width: 100%;
-      max-width: 460px;
-      background: #1e293b;
-      padding: 18px;
-      border-radius: 14px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
-    }
-    h2 {
-      margin: 0 0 10px;
-      text-align: center;
-      font-size: 20px;
-      color: #facc15;
-    }
-    .stats-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #0f172a;
-      padding: 10px 14px;
-      border-radius: 8px;
-      margin-bottom: 12px;
-      font-size: 14px;
-      border: 1px solid #334155;
-    }
-    .stats-bar strong { color: #38bdf8; font-size: 16px; }
-    #reader {
-      width: 100%;
-      border-radius: 10px;
-      overflow: hidden;
-      background: #000;
-    }
-    .controls {
-      display: flex;
-      gap: 8px;
-      margin-top: 12px;
-    }
-    .btn {
-      flex: 1;
-      padding: 10px 12px;
-      border: none;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-flash { background: #334155; color: #f8fafc; }
-    .btn-flash.active { background: #eab308; color: #0f172a; }
-    .btn-restart { background: #0284c7; color: #fff; }
-    .btn-reset { background: #dc2626; color: #fff; }
-    .status {
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 14px;
-      text-align: center;
-      display: none;
-    }
-    .status.loading { display: block; background: #1e40af; color: #dbeafe; }
-    .status.success { display: block; background: #166534; color: #dcfce7; }
-    .status.error   { display: block; background: #991b1b; color: #fee2e2; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scanner Presensi Jemaat</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Library QR Code Scanner -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
-<body>
+<body class="bg-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
 
-  <div class="container">
-    <h2>Presensi Christmas Eve 2026</h2>
+  <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden p-6 text-center">
+    <h1 class="text-xl font-bold text-slate-800 mb-1">Presensi QR Jemaat</h1>
+    <p class="text-sm text-slate-500 mb-6">Arahkan kamera ke QR Code Anggota</p>
 
-    <div class="stats-bar">
-      <span>Check-in sesi ini: <strong id="scanCount">0</strong></span>
-      <span id="scannerState" style="color: #94a3b8; font-size: 12px;">Siap</span>
+    <!-- Container Kamera -->
+    <div id="reader" class="rounded-xl overflow-hidden border-2 border-dashed border-slate-300 bg-slate-50"></div>
+
+    <!-- Status Process & Alert -->
+    <div id="status" class="mt-4 p-3 text-sm rounded-lg hidden font-medium"></div>
+
+    <!-- Hasil Scan Terakhir -->
+    <div id="result-box" class="mt-4 hidden p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-left">
+      <div class="text-xs font-semibold uppercase tracking-wider text-emerald-600 mb-1">Presensi Berhasil</div>
+      <div class="text-lg font-bold text-slate-800" id="res-nama">-</div>
+      <div class="text-sm text-slate-600" id="res-no">-</div>
+      <div class="text-xs text-slate-500 mt-1" id="res-gbi">-</div>
     </div>
-
-    <div id="reader"></div>
-
-    <div class="controls">
-      <button id="btnFlash" class="btn btn-flash" type="button">Flash: OFF</button>
-      <button id="btnRestart" class="btn btn-restart" type="button">Restart Cam</button>
-      <button id="btnReset" class="btn btn-reset" type="button">Reset</button>
-    </div>
-
-    <div id="statusBox" class="status"></div>
   </div>
 
   <script>
-    // GANTI dengan URL Web App (/exec) dari Google Apps Script lu
-    const SCRIPT_URL = "GANTI_DENGAN_URL_APPS_SCRIPT_LU";
-
-    let html5QrCode;
+    // GANTI URL DI BAWAH DENGAN URL WEB APP DEPLOYMENT APPS SCRIPT KAMU
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec";
+    
     let isProcessing = false;
-    let flashOn = false;
-    let lastScannedCode = "";
-    let lastScannedTime = 0;
-    let scanCount = Number(localStorage.getItem("ce2026_scan_count") || 0);
 
-    const statusBox = document.getElementById("statusBox");
-    const btnFlash = document.getElementById("btnFlash");
-    const btnRestart = document.getElementById("btnRestart");
-    const btnReset = document.getElementById("btnReset");
-    const scanCountEl = document.getElementById("scanCount");
-    const scannerStateEl = document.getElementById("scannerState");
-
-    scanCountEl.textContent = scanCount;
-
-    function showStatus(msg, type) {
-      statusBox.textContent = msg;
-      statusBox.className = "status " + type;
-    }
-
-    function updateCounter(newCount) {
-      scanCount = newCount;
-      localStorage.setItem("ce2026_scan_count", String(scanCount));
-      scanCountEl.textContent = scanCount;
-    }
-
-    // Ambil angka noAnggota dari URL Cipulir atau teks mentah
-    function extractCode(raw) {
-      const cleaned = raw.trim();
-      if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
-        try {
-          const url = new URL(cleaned);
-          const idParam = url.searchParams.get("id") || url.searchParams.get("kaj") || url.searchParams.get("kode");
-          if (idParam) return idParam.replace(/\D/g, "").trim();
-          const parts = url.pathname.split("/").filter(Boolean);
-          return (parts[parts.length - 1] || cleaned).replace(/\D/g, "");
-        } catch {
-          return cleaned.replace(/\D/g, "");
-        }
+    function showStatus(text, type) {
+      const statusEl = document.getElementById("status");
+      statusEl.classList.remove("hidden", "bg-yellow-100", "text-yellow-800", "bg-red-100", "text-red-800", "bg-blue-100", "text-blue-800");
+      
+      if (type === "loading") {
+        statusEl.classList.add("bg-blue-100", "text-blue-800");
+      } else if (type === "error") {
+        statusEl.classList.add("bg-red-100", "text-red-800");
+      } else if (type === "warning") {
+        statusEl.classList.add("bg-yellow-100", "text-yellow-800");
       }
-      return cleaned.replace(/\D/g, "");
+      
+      statusEl.innerText = text;
     }
 
-    async function kirimAbsensi(rawValue) {
-      const kode = extractCode(rawValue);
-      if (!kode || isProcessing) return;
-
+    async function onScanSuccess(decodedText) {
+      if (isProcessing) return;
       isProcessing = true;
-      scannerStateEl.textContent = "Memproses...";
-      showStatus(`Memproses ${kode}...`, "loading");
+
+      showStatus("Memverifikasi data: " + decodedText + "...", "loading");
 
       try {
-        const res = await fetch(SCRIPT_URL, {
+        const payload = {
+          no_anggota: decodedText.trim(),
+          petugas: "Petugas Gate 1"
+        };
+
+        const response = await fetch(APPS_SCRIPT_URL, {
           method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            kode: kode,
-            raw: rawValue,
-            sumber: "QR"
-          })
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: JSON.stringify(payload)
         });
 
-        const data = await res.json();
-        if (data.status === "ok" || data.success) {
-          updateCounter(scanCount + 1);
-          showStatus(data.message || `Berhasil check-in: ${kode}`, "success");
+        const resData = await response.json();
+
+        if (resData.result === "success") {
+          showStatus("Berhasil Dicatat!", "loading");
+          
+          document.getElementById("result-box").classList.remove("hidden");
+          document.getElementById("res-nama").innerText = resData.nama;
+          document.getElementById("res-no").innerText = "No: " + resData.no_anggota;
+          document.getElementById("res-gbi").innerText = "Sektor/GBI: " + resData.gbi;
+
+          document.getElementById("status").classList.add("hidden");
         } else {
-          showStatus(data.message || `Gagal: ${kode}`, "error");
+          showStatus("Gagal: " + resData.message, "error");
         }
       } catch (err) {
-        console.error(err);
-        showStatus("Koneksi error. Coba ulangi lagi.", "error");
-      } finally {
-        setTimeout(() => {
-          isProcessing = false;
-          scannerStateEl.textContent = "Siap";
-        }, 1200);
-      }
-    }
-
-    function onScanSuccess(decodedText) {
-      const now = Date.now();
-      if (decodedText === lastScannedCode && (now - lastScannedTime) < 3000) {
-        return;
-      }
-      lastScannedCode = decodedText;
-      lastScannedTime = now;
-      kirimAbsensi(decodedText);
-    }
-
-    async function startScanner() {
-      try {
-        if (!html5QrCode) {
-          html5QrCode = new Html5Qrcode("reader");
-        }
-        scannerStateEl.textContent = "Aktif";
-        await html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 240 } },
-          onScanSuccess,
-          () => {}
-        );
-      } catch (err) {
-        scannerStateEl.textContent = "Kamera off";
-        showStatus("Kamera tidak bisa dibuka. Pastikan izin kamera aktif.", "error");
+        showStatus("Terjadi kesalahan jaringan/CORS", "error");
         console.error(err);
       }
-    }
 
-    btnRestart.addEventListener("click", async () => {
-      try {
-        if (html5QrCode && html5QrCode.isScanning) {
-          await html5QrCode.stop();
-        }
-        flashOn = false;
-        btnFlash.textContent = "Flash: OFF";
-        btnFlash.classList.remove("active");
-        lastScannedCode = "";
+      setTimeout(() => {
         isProcessing = false;
-        await startScanner();
-        showStatus("Kamera berhasil di-restart.", "success");
-      } catch (err) {
-        console.error(err);
-        showStatus("Gagal restart kamera. Refresh halaman.", "error");
-      }
-    });
+      }, 3000);
+    }
 
-    btnReset.addEventListener("click", () => {
-      if (!confirm("Reset hitungan sesi lokal dan status di layar ini?")) return;
-      updateCounter(0);
-      lastScannedCode = "";
-      lastScannedTime = 0;
-      isProcessing = false;
-      statusBox.className = "status";
-      statusBox.textContent = "";
-      scannerStateEl.textContent = "Siap";
+    const html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
+      fps: 10, 
+      qrbox: { width: 250, height: 250 } 
     });
-
-    btnFlash.addEventListener("click", async () => {
-      if (!html5QrCode) return;
-      try {
-        flashOn = !flashOn;
-        await html5QrCode.applyVideoConstraints({
-          advanced: [{ torch: flashOn }]
-        });
-        btnFlash.textContent = flashOn ? "Flash: ON" : "Flash: OFF";
-        btnFlash.classList.toggle("active", flashOn);
-      } catch (err) {
-        showStatus("Flash tidak didukung di perangkat ini.", "error");
-        flashOn = false;
-      }
-    });
-
-    window.addEventListener("load", startScanner);
+    html5QrcodeScanner.render(onScanSuccess);
   </script>
 </body>
 </html>
