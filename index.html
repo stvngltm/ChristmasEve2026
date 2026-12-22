@@ -125,30 +125,26 @@
   <div class="container">
     <h2>Presensi Christmas Eve 2026</h2>
 
-    <!-- Info Hitungan Scan Lokal -->
     <div class="stats-bar">
       <span>Check-in sesi ini: <strong id="scanCount">0</strong></span>
       <span id="scannerState" style="color: #94a3b8; font-size: 12px;">Siap</span>
     </div>
 
-    <!-- Area Kamera Scanner -->
     <div id="reader"></div>
 
-    <!-- Kontrol: Flash, Restart Kamera, Reset -->
     <div class="controls">
       <button id="btnFlash" class="btn btn-flash" type="button">Flash: OFF</button>
       <button id="btnRestart" class="btn btn-restart" type="button">Restart Cam</button>
       <button id="btnReset" class="btn btn-reset" type="button">Reset</button>
     </div>
 
-    <!-- Input Manual Numerik (Untuk Barcode Cipulir yang tidak standar) -->
     <div class="manual-box">
       <label for="manualKaj">Input Manual (Angka Saja)</label>
       <div class="manual-row">
         <input
           type="text"
           id="manualKaj"
-          placeholder="Contoh: 123456"
+          placeholder="Contoh: 20250120010077"
           inputmode="numeric"
           pattern="[0-9]*"
           autocomplete="off"
@@ -159,12 +155,11 @@
       </div>
     </div>
 
-    <!-- Status Notifikasi -->
     <div id="statusBox" class="status"></div>
   </div>
 
   <script>
-    // GANTI dengan URL Web App Google Apps Script lu
+    // GANTI dengan URL Web App (/exec) dari Google Apps Script lu
     const SCRIPT_URL = "GANTI_DENGAN_URL_APPS_SCRIPT_LU";
 
     let html5QrCode;
@@ -196,29 +191,28 @@
       scanCountEl.textContent = scanCount;
     }
 
-    // Normalisasi jika hasil scan berupa URL KAJ
+    // Ambil angka noAnggota dari URL Cipulir atau teks mentah
     function extractCode(raw) {
       const cleaned = raw.trim();
       if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
         try {
           const url = new URL(cleaned);
           const idParam = url.searchParams.get("id") || url.searchParams.get("kaj") || url.searchParams.get("kode");
-          if (idParam) return idParam.trim();
+          if (idParam) return idParam.replace(/\D/g, "").trim();
           const parts = url.pathname.split("/").filter(Boolean);
-          return parts[parts.length - 1] || cleaned;
+          return (parts[parts.length - 1] || cleaned).replace(/\D/g, "");
         } catch {
-          return cleaned;
+          return cleaned.replace(/\D/g, "");
         }
       }
-      return cleaned;
+      return cleaned.replace(/\D/g, "");
     }
 
-    // Paksa input manual hanya angka (buang karakter non-digit saat ketik / paste)
+    // Paksa kolom manual hanya angka
     manualInput.addEventListener("input", () => {
       manualInput.value = manualInput.value.replace(/\D/g, "");
     });
 
-    // Kirim data presensi ke Google Apps Script
     async function kirimAbsensi(rawValue, sumber) {
       const kode = extractCode(rawValue);
       if (!kode || isProcessing) return;
@@ -236,8 +230,7 @@
           body: JSON.stringify({
             kode: kode,
             raw: rawValue,
-            sumber: sumber,
-            waktu: new Date().toISOString()
+            sumber: sumber
           })
         });
 
@@ -265,7 +258,6 @@
       }
     }
 
-    // Callback saat QR berhasil terbaca
     function onScanSuccess(decodedText) {
       const now = Date.now();
       if (decodedText === lastScannedCode && (now - lastScannedTime) < 3000) {
@@ -276,7 +268,6 @@
       kirimAbsensi(decodedText, "QR");
     }
 
-    // Inisialisasi Kamera Belakang
     async function startScanner() {
       try {
         if (!html5QrCode) {
@@ -296,7 +287,6 @@
       }
     }
 
-    // Restart Kamera (kalau scanner sempat macet)
     btnRestart.addEventListener("click", async () => {
       try {
         if (html5QrCode && html5QrCode.isScanning) {
@@ -315,7 +305,6 @@
       }
     });
 
-    // Reset Counter, Input, Status & Lock Scan Terakhir
     btnReset.addEventListener("click", () => {
       if (!confirm("Reset hitungan sesi lokal dan status di layar ini?")) return;
       updateCounter(0);
@@ -328,7 +317,6 @@
       scannerStateEl.textContent = "Siap";
     });
 
-    // Toggle Flash Kamera
     btnFlash.addEventListener("click", async () => {
       if (!html5QrCode) return;
       try {
@@ -344,7 +332,6 @@
       }
     });
 
-    // Event Submit Manual (angka saja)
     btnManual.addEventListener("click", () => {
       const val = manualInput.value.replace(/\D/g, "").trim();
       if (!val) {
@@ -355,7 +342,6 @@
       kirimAbsensi(val, "MANUAL");
     });
 
-    // Support tekan Enter di input manual
     manualInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
