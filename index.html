@@ -50,6 +50,14 @@
             </div>
         </div>
 
+        <!-- Zoom Slider (Otomatis muncul jika kamera mendukung zoom) -->
+        <div id="zoomControlBox" class="hidden bg-slate-800/60 border border-slate-700/60 px-3.5 py-2.5 rounded-xl flex items-center gap-3">
+            <i class="fa-solid fa-magnifying-glass-minus text-slate-400 text-xs"></i>
+            <input id="zoomSlider" type="range" min="1" max="3" step="0.1" value="1" oninput="applyCameraZoom(this.value)" class="flex-1 accent-indigo-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer">
+            <i class="fa-solid fa-magnifying-glass-plus text-slate-400 text-xs"></i>
+            <span id="zoomValueText" class="text-[11px] font-mono font-semibold text-indigo-300 w-9 text-right">1.0x</span>
+        </div>
+
         <!-- Kontrol Kamera -->
         <div class="flex items-center justify-between gap-2 bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
             <button id="btnStartScan" onclick="startScanner()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center gap-2 shadow-md">
@@ -64,7 +72,7 @@
                 <span class="hidden sm:inline">Flash</span>
             </button>
             
-            <select id="cameraSelect" class="bg-slate-900 border border-slate-700 text-slate-300 rounded-lg text-xs p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="cameraSelect" onchange="restartWithSelectedCamera()" class="bg-slate-900 border border-slate-700 text-slate-300 rounded-lg text-xs p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 <option value="">Pilih Kamera...</option>
             </select>
         </div>
@@ -109,6 +117,33 @@
                     <i class="fa-solid fa-paper-plane"></i> Kirim
                 </button>
             </div>
+        </div>
+
+        <!-- Input Autocomplete Nama Jemaat (Minimal 3 Huruf) -->
+        <div class="relative bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
+            <label for="nameSearchInput" class="block text-[11px] font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-magnifying-glass text-emerald-400"></i> Cari Nama Jemaat (Ketik min. 3 huruf)
+            </label>
+            <div class="relative">
+                <input
+                    id="nameSearchInput"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Contoh: Jimmy / Susi / Ananda"
+                    oninput="handleNameSearch(this.value)"
+                    class="w-full bg-slate-900 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg text-sm font-semibold px-3 py-2.5 pr-9 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                >
+                <button
+                    id="btnClearName"
+                    onclick="clearNameSearch()"
+                    class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-sm"
+                    title="Hapus pencarian"
+                >
+                    <i class="fa-solid fa-circle-xmark"></i>
+                </button>
+            </div>
+            <!-- Dropdown Hasil Autocomplete -->
+            <div id="nameSuggestionsList" class="hidden mt-2 max-h-56 overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl divide-y divide-slate-800 shadow-xl"></div>
         </div>
 
         <!-- Pop-up Modal Notifikasi Hasil Scan -->
@@ -157,7 +192,7 @@
         </div>
     </footer>
 
-    <!-- JavaScript Logic (Optimized: Local Map Cache + Optimistic UI + Background Queue) -->
+    <!-- JavaScript Logic -->
     <script>
         // URL Apps Script Terbaru (Version 8)
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCuIquAzNPWCgwc4u1c5cT96PrERnrB7QO78sT3rNXCudYNB99EdxrxfEEWnfjGqk0/exec";
@@ -173,16 +208,16 @@
         let isTorchOn = false;
         let selectedPetugas = "Gate 1";
 
-        // Index cepat O(1) terpisah: QR -> noAnggota, Manual -> noAnggota_Manual
+        // Index cepat O(1) + array untuk autocomplete nama
         let masterMap = new Map();
         let manualMasterMap = new Map();
+        let masterList = [];
         let scannedTodaySet = new Set();
 
         // Antrean kirim presensi di background
         let syncQueue = [];
         let isFlushingQueue = false;
 
-        // AudioContext dibuat sekali saja agar beep tidak delay
         let sharedAudioCtx = null;
 
         window.onload = function() {
@@ -225,7 +260,87 @@
             inputEl.blur();
         }
 
-        // Muat cache lokal segera supaya langsung bisa scan dalam 0 detik saat halaman dibuka
+        // Autocomplete Pencarian Nama (Minimal 3 huruf)
+        function handleNameSearch(query) {
+            const listEl = document.getElementById('nameSuggestionsList');
+            const clearBtn = document.getElementById('btnClearName');
+            const q = String(query || "").trim().toLowerCase();
+
+            if (q.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+
+            if (q.length < 3) {
+                listEl.classList.add('hidden');
+                listEl.innerHTML = '';
+                return;
+            }
+
+            const matches = masterList.filter(rec =>
+                rec.nama.toLowerCase().includes(q)
+            ).slice(0, 15);
+
+            if (matches.length === 0) {
+                listEl.innerHTML = `<div class="px-3.5 py-3 text-xs text-slate-400 text-center">Nama tidak ditemukan di Master Data.</div>`;
+                listEl.classList.remove('hidden');
+                return;
+            }
+
+            listEl.innerHTML = matches.map(rec => {
+                const isHadir = scannedTodaySet.has(rec.id);
+                const badge = isHadir
+                    ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">Sudah Hadir</span>`
+                    : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">Tap Hadir</span>`;
+                const safeId = rec.id.replace(/'/g, "\\'");
+                return `
+                    <button type="button" onclick="selectNameSuggestion('${safeId}')" class="w-full text-left px-3.5 py-2.5 hover:bg-slate-800 active:bg-slate-700 transition flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-white truncate">${escapeHtml(rec.nama)}</p>
+                            <p class="text-[11px] text-slate-400 truncate">${escapeHtml(rec.gbi)}</p>
+                        </div>
+                        ${badge}
+                    </button>
+                `;
+            }).join('');
+
+            listEl.classList.remove('hidden');
+        }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function clearNameSearch() {
+            const inputEl = document.getElementById('nameSearchInput');
+            const listEl = document.getElementById('nameSuggestionsList');
+            const clearBtn = document.getElementById('btnClearName');
+            inputEl.value = '';
+            listEl.innerHTML = '';
+            listEl.classList.add('hidden');
+            clearBtn.classList.add('hidden');
+            inputEl.focus();
+        }
+
+        function selectNameSuggestion(canonicalId) {
+            if (isCooldown) return;
+            const inputEl = document.getElementById('nameSearchInput');
+            const listEl = document.getElementById('nameSuggestionsList');
+            const clearBtn = document.getElementById('btnClearName');
+            inputEl.value = '';
+            inputEl.blur();
+            listEl.innerHTML = '';
+            listEl.classList.add('hidden');
+            clearBtn.classList.add('hidden');
+
+            processAttendance(canonicalId, "qr");
+        }
+
         function loadLocalCacheFirst() {
             try {
                 const cachedMaster = localStorage.getItem(LS_MASTER_KEY);
@@ -245,10 +360,10 @@
             } catch (e) {}
         }
 
-        // Indexing pintar sesuai 4 kolom: noAnggota (A), noAnggota_Manual (B), namaJemaat (C), gbiCabang (D)
         function indexMasterData(dataArray) {
             masterMap.clear();
             manualMasterMap.clear();
+            masterList = [];
             dataArray.forEach(row => {
                 const rawId = row.noAnggota ?? row.no_anggota ?? row.id ?? row[0] ?? "";
                 const rawManualId = row.noAnggota_Manual ?? row.no_anggota_manual ?? row[1] ?? "";
@@ -267,6 +382,7 @@
 
                 if (cleanId) masterMap.set(cleanId, record);
                 if (cleanManualId) manualMasterMap.set(cleanManualId, record);
+                if (record.id && record.nama) masterList.push(record);
             });
         }
 
@@ -389,31 +505,114 @@
             }
         }
 
+        function restartWithSelectedCamera() {
+            if (isScanning) {
+                stopScanner().then(() => startScanner());
+            }
+        }
+
+        // Aktifkan Autofocus Continuous + Resolusi HD + Setup Zoom Slider
+        async function setupFocusAndZoom() {
+            try {
+                const videoEl = document.querySelector('#reader video');
+                if (!videoEl || !videoEl.srcObject) return;
+                const track = videoEl.srcObject.getVideoTracks()[0];
+                if (!track) return;
+
+                const caps = track.getCapabilities ? track.getCapabilities() : {};
+                const advanced = [];
+
+                // Aktifkan continuous autofocus jika didukung
+                if (caps.focusMode && caps.focusMode.includes('continuous')) {
+                    advanced.push({ focusMode: 'continuous' });
+                }
+
+                if (advanced.length > 0) {
+                    await track.applyConstraints({ advanced });
+                }
+
+                // Tampilkan slider zoom jika kamera mendukung zoom
+                const zoomBox = document.getElementById('zoomControlBox');
+                const zoomSlider = document.getElementById('zoomSlider');
+                if (caps.zoom) {
+                    zoomSlider.min = caps.zoom.min || 1;
+                    zoomSlider.max = Math.min(caps.zoom.max || 3, 4);
+                    zoomSlider.step = caps.zoom.step || 0.1;
+                    // Default sedikit zoom 1.5x supaya QR kecil bisa terbaca dari jarak lebih jauh & tidak blur
+                    const defaultZoom = Math.min(Math.max(1.5, zoomSlider.min), zoomSlider.max);
+                    zoomSlider.value = defaultZoom;
+                    await applyCameraZoom(defaultZoom);
+                    zoomBox.classList.remove('hidden');
+                } else {
+                    zoomBox.classList.add('hidden');
+                }
+            } catch (err) {
+                console.warn("Autofocus/Zoom tidak didukung penuh di perangkat ini:", err);
+            }
+        }
+
+        async function applyCameraZoom(value) {
+            const zoomVal = parseFloat(value);
+            document.getElementById('zoomValueText').textContent = zoomVal.toFixed(1) + 'x';
+            try {
+                const videoEl = document.querySelector('#reader video');
+                if (!videoEl || !videoEl.srcObject) return;
+                const track = videoEl.srcObject.getVideoTracks()[0];
+                if (!track) return;
+                await track.applyConstraints({ advanced: [{ zoom: zoomVal }] });
+            } catch (err) {}
+        }
+
         function startScanner() {
             if (isScanning) return;
             const selectedCameraId = document.getElementById('cameraSelect').value;
-            const config = { fps: 15, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
+            const config = {
+                fps: 15,
+                qrbox: { width: 250, height: 250 },
+                aspectRatio: 1.0,
+                experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                videoConstraints: {
+                    facingMode: "environment",
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 },
+                    focusMode: "continuous"
+                }
+            };
             html5QrCode = new Html5Qrcode("reader");
-            const cameraConfig = selectedCameraId ? { deviceId: { exact: selectedCameraId } } : { facingMode: "environment" };
+            const cameraConfig = selectedCameraId
+                ? { deviceId: { exact: selectedCameraId } }
+                : { facingMode: "environment" };
 
             html5QrCode.start(cameraConfig, config, onScanSuccess, null).then(() => {
                 isScanning = true;
                 document.getElementById('btnStartScan').classList.add('hidden');
                 document.getElementById('btnStopScan').classList.remove('hidden');
-            }).catch(err => console.error(err));
+                setTimeout(setupFocusAndZoom, 500);
+            }).catch(() => {
+                // Fallback jika perangkat menolak constraint 1080p/focusMode
+                const fallbackConfig = { fps: 15, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
+                html5QrCode.start(cameraConfig, fallbackConfig, onScanSuccess, null).then(() => {
+                    isScanning = true;
+                    document.getElementById('btnStartScan').classList.add('hidden');
+                    document.getElementById('btnStopScan').classList.remove('hidden');
+                    setTimeout(setupFocusAndZoom, 500);
+                }).catch(err => console.error(err));
+            });
         }
 
         function stopScanner() {
             if (html5QrCode && isScanning) {
-                html5QrCode.stop().then(() => {
+                return html5QrCode.stop().then(() => {
                     html5QrCode.clear();
                     isScanning = false;
                     isTorchOn = false;
                     updateTorchUI();
+                    document.getElementById('zoomControlBox').classList.add('hidden');
                     document.getElementById('btnStartScan').classList.remove('hidden');
                     document.getElementById('btnStopScan').classList.add('hidden');
                 });
             }
+            return Promise.resolve();
         }
 
         function updateTorchUI() {
@@ -444,7 +643,6 @@
             }
         }
 
-        // ANTREAN BACKGROUND: Kirim presensi ke Google Sheets tanpa menahan UI kamera
         function updateQueueUI() {
             const el = document.getElementById('queueStatusText');
             if (!el) return;
@@ -491,7 +689,6 @@
             processAttendance(decodedText, "qr");
         }
 
-        // FUNGSI PRESENSI SUPER CEPAT (source: "qr" -> noAnggota, source: "manual" -> noAnggota_Manual)
         function processAttendance(rawValue, source = "qr") {
             if (isCooldown) return;
             isCooldown = true;
@@ -506,7 +703,6 @@
                 const dateStr = now.toISOString().split('T')[0];
                 const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-                // 1. Cek cepat di cache lokal (O(1) Map lookup)
                 const jemaat = source === "manual"
                     ? manualMasterMap.get(cleanNo)
                     : masterMap.get(cleanNo);
@@ -522,7 +718,6 @@
                         playSound("success");
                         showModal("success", jemaat.nama, jemaat.gbi, canonicalId, "Selamat Datang,", "Selamat beribadah! 🙏✨");
 
-                        // Kirim ke Google Sheets di belakang layar
                         enqueueAttendance({
                             waktu: `${dateStr} ${timeStr}`,
                             no_anggota: cleanNo,
@@ -538,7 +733,6 @@
                     return;
                 }
 
-                // 2. Fallback: Kalau belum ketemu di cache lokal, baru tanya server
                 document.getElementById('scanCooldownOverlay').classList.remove('hidden');
                 fetch(SCRIPT_URL, {
                     method: 'POST',
@@ -560,6 +754,7 @@
                         const rec = { id: finalId, manualId: source === "manual" ? cleanNo : "", nama: response.nama, gbi: response.gbi };
                         masterMap.set(finalId, rec);
                         if (source === "manual") manualMasterMap.set(cleanNo, rec);
+                        masterList.push(rec);
                         playSound("success");
                         showModal("success", response.nama, response.gbi, finalId, "Selamat Datang,", "Selamat beribadah! 🙏✨");
                     } else if (response.status === "already_exists") {
