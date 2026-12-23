@@ -84,7 +84,7 @@
             </select>
         </div>
 
-        <!-- Input Manual Nomor Kartu (Numerik) -->
+        <!-- Input Manual Nomor Kartu (Numerik -> cek kolom noAnggota_Manual) -->
         <div class="bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
             <label for="manualInput" class="block text-[11px] font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
                 <i class="fa-solid fa-keyboard text-indigo-400"></i> Input Manual Nomor Kartu (Angka Saja)
@@ -96,7 +96,7 @@
                     inputmode="numeric"
                     pattern="[0-9]*"
                     autocomplete="off"
-                    placeholder="Contoh: 20261001"
+                    placeholder="Contoh: 20261010001"
                     oninput="this.value = this.value.replace(/[^0-9]/g, '')"
                     onkeydown="if (event.key === 'Enter') { event.preventDefault(); submitManualAttendance(); }"
                     class="flex-1 bg-slate-900 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg text-sm font-mono font-semibold px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -159,11 +159,11 @@
 
     <!-- JavaScript Logic (Optimized: Local Map Cache + Optimistic UI + Background Queue) -->
     <script>
-        // URL Apps Script Terbaru
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz7Dgu9C_40WdrNEDRe03t7zJv3ldpnCAjDbVYSi5BqtBLohAChv0s2s7qFYmDzQSUP/exec";
+        // URL Apps Script Terbaru (Version 8)
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCuIquAzNPWCgwc4u1c5cT96PrERnrB7QO78sT3rNXCudYNB99EdxrxfEEWnfjGqk0/exec";
 
-        // Key penyimpanan lokal agar tahan refresh / sinyal drop
-        const LS_MASTER_KEY = "gbi_master_jemaat_v2";
+        // Key penyimpanan lokal (v3 untuk struktur 4 kolom baru)
+        const LS_MASTER_KEY = "gbi_master_jemaat_v3";
         const LS_SCANNED_KEY = "gbi_scanned_today_" + new Date().toISOString().split('T')[0];
         const LS_PETUGAS_KEY = "gbi_selected_petugas";
 
@@ -173,8 +173,9 @@
         let isTorchOn = false;
         let selectedPetugas = "Gate 1";
 
-        // Index cepat O(1) pakai Map supaya pencarian < 1 milidetik
+        // Index cepat O(1) terpisah: QR -> noAnggota, Manual -> noAnggota_Manual
         let masterMap = new Map();
+        let manualMasterMap = new Map();
         let scannedTodaySet = new Set();
 
         // Antrean kirim presensi di background
@@ -209,7 +210,7 @@
             } catch (e) {}
         }
 
-        // Submit input manual (numerik) -> pakai alur yang sama dengan scan QR
+        // Submit input manual -> tembak ke kolom noAnggota_Manual
         function submitManualAttendance() {
             const inputEl = document.getElementById('manualInput');
             if (!inputEl) return;
@@ -219,7 +220,7 @@
                 return;
             }
             if (isCooldown) return;
-            onScanSuccess(cleanDigits);
+            processAttendance(cleanDigits, "manual");
             inputEl.value = "";
             inputEl.blur();
         }
@@ -244,17 +245,28 @@
             } catch (e) {}
         }
 
-        // Indexing pintar: otomatis mengenali nama kolom dari Google Sheets (noAnggota/no_anggota/id, namaJemaat/nama, gbiCabang/gbi)
+        // Indexing pintar sesuai 4 kolom: noAnggota (A), noAnggota_Manual (B), namaJemaat (C), gbiCabang (D)
         function indexMasterData(dataArray) {
             masterMap.clear();
+            manualMasterMap.clear();
             dataArray.forEach(row => {
-                const rawId = row.noAnggota ?? row.no_anggota ?? row.noKartu ?? row.id ?? row[0] ?? "";
-                const nama = row.namaJemaat ?? row.nama ?? row[1] ?? "Jemaat";
-                const gbi = row.gbiCabang ?? row.gbi ?? row[2] ?? "GBI";
+                const rawId = row.noAnggota ?? row.no_anggota ?? row.id ?? row[0] ?? "";
+                const rawManualId = row.noAnggota_Manual ?? row.no_anggota_manual ?? row[1] ?? "";
+                const nama = row.namaJemaat ?? row.nama ?? row[2] ?? "Jemaat";
+                const gbi = row.gbiCabang ?? row.gbi ?? row[3] ?? "GBI";
+
                 const cleanId = String(rawId).trim().toUpperCase();
-                if (cleanId) {
-                    masterMap.set(cleanId, { id: cleanId, nama: String(nama).trim(), gbi: String(gbi).trim() });
-                }
+                const cleanManualId = String(rawManualId).trim().toUpperCase();
+
+                const record = {
+                    id: cleanId || cleanManualId,
+                    manualId: cleanManualId,
+                    nama: String(nama).trim(),
+                    gbi: String(gbi).trim()
+                };
+
+                if (cleanId) masterMap.set(cleanId, record);
+                if (cleanManualId) manualMasterMap.set(cleanManualId, record);
             });
         }
 
@@ -350,8 +362,8 @@
                 })
                 .catch(err => {
                     console.error("Gagal sync master data:", err);
-                    if (masterMap.size > 0) {
-                        statusEl.innerHTML = `<i class="fa-solid fa-wifi text-amber-400 mr-1"></i> Mode Offline (${masterMap.size} data cache)`;
+                    if (masterMap.size > 0 || manualMasterMap.size > 0) {
+                        statusEl.innerHTML = `<i class="fa-solid fa-wifi text-amber-400 mr-1"></i> Mode Offline (${Math.max(masterMap.size, manualMasterMap.size)} data cache)`;
                     } else {
                         statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i> Sync Offline`;
                     }
@@ -475,13 +487,17 @@
             isFlushingQueue = false;
         }
 
-        // FUNGSI SCAN SUPER CEPAT (OPTIMISTIC UI: < 0.05 DETIK)
         function onScanSuccess(decodedText) {
+            processAttendance(decodedText, "qr");
+        }
+
+        // FUNGSI PRESENSI SUPER CEPAT (source: "qr" -> noAnggota, source: "manual" -> noAnggota_Manual)
+        function processAttendance(rawValue, source = "qr") {
             if (isCooldown) return;
             isCooldown = true;
 
             try {
-                const cleanNo = String(decodedText || "").trim().toUpperCase();
+                const cleanNo = String(rawValue || "").trim().toUpperCase();
                 if (!cleanNo) {
                     isCooldown = false;
                     return;
@@ -491,27 +507,30 @@
                 const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
                 // 1. Cek cepat di cache lokal (O(1) Map lookup)
-                const jemaat = masterMap.get(cleanNo);
+                const jemaat = source === "manual"
+                    ? manualMasterMap.get(cleanNo)
+                    : masterMap.get(cleanNo);
 
                 if (jemaat) {
-                    if (scannedTodaySet.has(cleanNo)) {
+                    const canonicalId = jemaat.id || cleanNo;
+                    if (scannedTodaySet.has(canonicalId)) {
                         playSound("error");
-                        showModal("warning", jemaat.nama, jemaat.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
+                        showModal("warning", jemaat.nama, jemaat.gbi, canonicalId, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
                     } else {
-                        scannedTodaySet.add(cleanNo);
+                        scannedTodaySet.add(canonicalId);
                         saveScannedToday();
                         playSound("success");
-                        showModal("success", jemaat.nama, jemaat.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
+                        showModal("success", jemaat.nama, jemaat.gbi, canonicalId, "Selamat Datang,", "Selamat beribadah! 🙏✨");
 
-                        // Kirim ke Google Sheets di belakang layar (tidak perlu ditunggu!)
+                        // Kirim ke Google Sheets di belakang layar
                         enqueueAttendance({
                             waktu: `${dateStr} ${timeStr}`,
                             no_anggota: cleanNo,
+                            source: source,
                             petugas: selectedPetugas
                         });
                     }
 
-                    // Cooldown singkat 1.5 detik biar antrean langsung jalan
                     setTimeout(() => {
                         hideModal();
                         isCooldown = false;
@@ -519,7 +538,7 @@
                     return;
                 }
 
-                // 2. Fallback: Kalau master data kosong / belum ketemu di cache lokal, baru tanya server
+                // 2. Fallback: Kalau belum ketemu di cache lokal, baru tanya server
                 document.getElementById('scanCooldownOverlay').classList.remove('hidden');
                 fetch(SCRIPT_URL, {
                     method: 'POST',
@@ -527,23 +546,27 @@
                     body: JSON.stringify({
                         waktu: `${dateStr} ${timeStr}`,
                         no_anggota: cleanNo,
+                        source: source,
                         petugas: selectedPetugas
                     })
                 })
                 .then(res => res.json())
                 .then(response => {
                     document.getElementById('scanCooldownOverlay').classList.add('hidden');
+                    const finalId = response.no_anggota || cleanNo;
                     if (response.status === "success") {
-                        scannedTodaySet.add(cleanNo);
+                        scannedTodaySet.add(finalId);
                         saveScannedToday();
-                        masterMap.set(cleanNo, { id: cleanNo, nama: response.nama, gbi: response.gbi });
+                        const rec = { id: finalId, manualId: source === "manual" ? cleanNo : "", nama: response.nama, gbi: response.gbi };
+                        masterMap.set(finalId, rec);
+                        if (source === "manual") manualMasterMap.set(cleanNo, rec);
                         playSound("success");
-                        showModal("success", response.nama, response.gbi, cleanNo, "Selamat Datang,", "Selamat beribadah! 🙏✨");
+                        showModal("success", response.nama, response.gbi, finalId, "Selamat Datang,", "Selamat beribadah! 🙏✨");
                     } else if (response.status === "already_exists") {
-                        scannedTodaySet.add(cleanNo);
+                        scannedTodaySet.add(finalId);
                         saveScannedToday();
                         playSound("error");
-                        showModal("warning", response.nama, response.gbi, cleanNo, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
+                        showModal("warning", response.nama, response.gbi, finalId, "Sudah Absen,", "Anda sudah tercatat presensi hari ini!");
                     } else {
                         playSound("error");
                         showModal("error", "Data Tidak Ditemukan", "---", cleanNo, "Gagal Verifikasi!", "Nomor Anggota tidak ada di Master Data.");
