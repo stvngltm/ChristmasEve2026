@@ -84,6 +84,33 @@
             </select>
         </div>
 
+        <!-- Input Manual Nomor Kartu (Numerik) -->
+        <div class="bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
+            <label for="manualInput" class="block text-[11px] font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-keyboard text-indigo-400"></i> Input Manual Nomor Kartu (Angka Saja)
+            </label>
+            <div class="flex items-center gap-2">
+                <input
+                    id="manualInput"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    autocomplete="off"
+                    placeholder="Contoh: 20261001"
+                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                    onkeydown="if (event.key === 'Enter') { event.preventDefault(); submitManualAttendance(); }"
+                    class="flex-1 bg-slate-900 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg text-sm font-mono font-semibold px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                <button
+                    id="btnManualSubmit"
+                    onclick="submitManualAttendance()"
+                    class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 shrink-0 shadow-md"
+                >
+                    <i class="fa-solid fa-paper-plane"></i> Kirim
+                </button>
+            </div>
+        </div>
+
         <!-- Pop-up Modal Notifikasi Hasil Scan -->
         <div id="welcomeModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
             <div id="modalBoxContainer" class="bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-500/30 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl transform transition-all scale-100">
@@ -180,6 +207,21 @@
             try {
                 localStorage.setItem(LS_PETUGAS_KEY, selectedPetugas);
             } catch (e) {}
+        }
+
+        // Submit input manual (numerik) -> pakai alur yang sama dengan scan QR
+        function submitManualAttendance() {
+            const inputEl = document.getElementById('manualInput');
+            if (!inputEl) return;
+            const cleanDigits = inputEl.value.replace(/[^0-9]/g, '').trim();
+            if (!cleanDigits) {
+                inputEl.focus();
+                return;
+            }
+            if (isCooldown) return;
+            onScanSuccess(cleanDigits);
+            inputEl.value = "";
+            inputEl.blur();
         }
 
         // Muat cache lokal segera supaya langsung bisa scan dalam 0 detik saat halaman dibuka
