@@ -220,6 +220,16 @@
 
         let sharedAudioCtx = null;
 
+        // Normalisasi URL QR: samakan http/https, hapus "www.", dan hapus "/" di akhir
+        function normalizeQrKey(raw) {
+            return String(raw || "")
+                .trim()
+                .toUpperCase()
+                .replace(/^HTTPS?:\/\//i, "")
+                .replace(/^WWW\./i, "")
+                .replace(/\/+$/, "");
+        }
+
         window.onload = function() {
             loadSelectedPetugas();
             loadLocalCacheFirst();
@@ -370,7 +380,7 @@
                 const nama = row.namaJemaat ?? row.nama ?? row[2] ?? "Jemaat";
                 const gbi = row.gbiCabang ?? row.gbi ?? row[3] ?? "GBI";
 
-                const cleanId = String(rawId).trim().toUpperCase();
+                const cleanId = normalizeQrKey(rawId);
                 const cleanManualId = String(rawManualId).trim().toUpperCase();
 
                 const record = {
@@ -522,7 +532,6 @@
                 const caps = track.getCapabilities ? track.getCapabilities() : {};
                 const advanced = [];
 
-                // Aktifkan continuous autofocus jika didukung
                 if (caps.focusMode && caps.focusMode.includes('continuous')) {
                     advanced.push({ focusMode: 'continuous' });
                 }
@@ -531,14 +540,12 @@
                     await track.applyConstraints({ advanced });
                 }
 
-                // Tampilkan slider zoom jika kamera mendukung zoom
                 const zoomBox = document.getElementById('zoomControlBox');
                 const zoomSlider = document.getElementById('zoomSlider');
                 if (caps.zoom) {
                     zoomSlider.min = caps.zoom.min || 1;
                     zoomSlider.max = Math.min(caps.zoom.max || 3, 4);
                     zoomSlider.step = caps.zoom.step || 0.1;
-                    // Default sedikit zoom 1.5x supaya QR kecil bisa terbaca dari jarak lebih jauh & tidak blur
                     const defaultZoom = Math.min(Math.max(1.5, zoomSlider.min), zoomSlider.max);
                     zoomSlider.value = defaultZoom;
                     await applyCameraZoom(defaultZoom);
@@ -589,7 +596,6 @@
                 document.getElementById('btnStopScan').classList.remove('hidden');
                 setTimeout(setupFocusAndZoom, 500);
             }).catch(() => {
-                // Fallback jika perangkat menolak constraint 1080p/focusMode
                 const fallbackConfig = { fps: 15, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 };
                 html5QrCode.start(cameraConfig, fallbackConfig, onScanSuccess, null).then(() => {
                     isScanning = true;
@@ -694,7 +700,10 @@
             isCooldown = true;
 
             try {
-                const cleanNo = String(rawValue || "").trim().toUpperCase();
+                const cleanNo = source === "manual"
+                    ? String(rawValue || "").trim().toUpperCase()
+                    : normalizeQrKey(rawValue);
+
                 if (!cleanNo) {
                     isCooldown = false;
                     return;
@@ -747,7 +756,7 @@
                 .then(res => res.json())
                 .then(response => {
                     document.getElementById('scanCooldownOverlay').classList.add('hidden');
-                    const finalId = response.no_anggota || cleanNo;
+                    const finalId = normalizeQrKey(response.no_anggota || cleanNo);
                     if (response.status === "success") {
                         scannedTodaySet.add(finalId);
                         saveScannedToday();
